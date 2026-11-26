@@ -94,6 +94,11 @@ public class TouchControlsView extends View {
     // distance. This evens them out. 1.0 = the game's raw ratio.
     private static final float LOOK_VERTICAL_SCALE = 0.55f;
 
+    // On foot the game's mouse input treats "mouse down" as "look up", which is
+    // the opposite of what a swipe should do. true = swipe up looks up, swipe
+    // down looks down. Set to false if you prefer flight-stick style.
+    private static final boolean LOOK_SWIPE_UP_LOOKS_UP = true;
+
     // While aiming (APUNTAR/R1 or DISPARAR/fire held, on foot) the camera slows
     // down by this factor for fine adjustments. 1.0 = no slowdown.
     private static final float AIM_SENSITIVITY_SCALE = 0.7f;
@@ -1115,7 +1120,7 @@ public class TouchControlsView extends View {
                 float scale = LOOK_SENSITIVITY / ref;
                 float vScale = 1f;
                 if (currentContext == CONTEXT_ON_FOOT) {
-                    vScale = LOOK_VERTICAL_SCALE;
+                    vScale = LOOK_SWIPE_UP_LOOKS_UP ? -LOOK_VERTICAL_SCALE : LOOK_VERTICAL_SCALE;
                     if (b(BTN_R1).pressed || b(BTN_CIRCLE).pressed) scale *= AIM_SENSITIVITY_SCALE;
                 }
                 nativeAddLook((x - lookLastX) * scale,

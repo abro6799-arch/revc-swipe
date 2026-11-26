@@ -82,10 +82,21 @@ public class TouchControlsView extends View {
     private final Paint labelPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
     // Swipe-to-look tuning. A finger movement is converted to a fraction of
-    // the screen's short side, multiplied by this, and handed to the game as a
-    // stick deflection for that frame (clamped to +-1). Raise for a faster
-    // camera, lower for a slower/more precise one.
-    private static final float LOOK_SENSITIVITY = 18f;
+    // the screen's short side and multiplied by this, giving "mouse counts"
+    // that the game treats like real mouse movement (so the in-game mouse
+    // sensitivity slider scales it too). At the game's default sensitivity
+    // 500 is roughly half a turn (~180 degrees) for a swipe the height of the
+    // screen. Raise for a faster camera, lower for a slower/more precise one.
+    private static final float LOOK_SENSITIVITY = 500f;
+
+    // On foot, the game's vertical mouse gain is ~2x its horizontal one, which
+    // makes up/down feel twice as touchy as left/right for the same swipe
+    // distance. This evens them out. 1.0 = the game's raw ratio.
+    private static final float LOOK_VERTICAL_SCALE = 0.55f;
+
+    // While aiming (APUNTAR/R1 or DISPARAR/fire held, on foot) the camera slows
+    // down by this factor for fine adjustments. 1.0 = no slowdown.
+    private static final float AIM_SENSITIVITY_SCALE = 0.7f;
 
     // The finger currently swiping to look/aim, and where it was last seen.
     private int lookPointerId = -1;
@@ -1101,8 +1112,14 @@ public class TouchControlsView extends View {
         } else if (lookPointerId == pointerId) {
             float ref = Math.min(width, height);
             if (ref > 0f) {
-                nativeAddLook((x - lookLastX) / ref * LOOK_SENSITIVITY,
-                              (y - lookLastY) / ref * LOOK_SENSITIVITY);
+                float scale = LOOK_SENSITIVITY / ref;
+                float vScale = 1f;
+                if (currentContext == CONTEXT_ON_FOOT) {
+                    vScale = LOOK_VERTICAL_SCALE;
+                    if (b(BTN_R1).pressed || b(BTN_CIRCLE).pressed) scale *= AIM_SENSITIVITY_SCALE;
+                }
+                nativeAddLook((x - lookLastX) * scale,
+                              (y - lookLastY) * scale * vScale);
             }
             lookLastX = x;
             lookLastY = y;

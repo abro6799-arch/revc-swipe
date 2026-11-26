@@ -1939,10 +1939,20 @@ void CaptureTouchPad(RwInt32 padID)
     // Camera / aim: there is no right joystick any more -- the whole screen is a
     // swipe pad. What arrives here is how far the finger moved since the previous
     // frame (not a held deflection), so the view turns exactly as far as you swipe
-    // and stops when the finger stops. A swipe is a deliberate movement, so it
-    // skips the stick deadzone (0.3 would swallow every small swipe).
-    float lookX = 0.0f, lookY = 0.0f;
-    TouchConsumeLook(lookX, lookY);
+    // and stops when the finger stops.
+    float mouseX, mouseY, lookX, lookY;
+    TouchGetLook(mouseX, mouseY, lookX, lookY);
+
+    // On foot: feed the swipe in as mouse movement. The game's mouse camera and
+    // free aim consume per-frame deltas directly (and scale them by the in-game
+    // mouse sensitivity slider), so a swipe turns the view exactly as far as the
+    // finger moved at any frame rate, with no stick dead zones. This must be
+    // assigned every frame, zero included: UpdateMouse() bails out early without
+    // a real mouse and would leave last frame's delta in place.
+    CPad::NewMouseControllerState.x = mouseX;
+    CPad::NewMouseControllerState.y = mouseY;
+
+    // In a vehicle the camera reads the raw right stick instead.
     if (lookX != 0.0f)
         pad->PCTempJoyState.RightStickX = (int32)(lookX * 128.0f * ControlsManager.m_rStickSensX);
     if (lookY != 0.0f)

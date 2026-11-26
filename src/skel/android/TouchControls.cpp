@@ -22,12 +22,35 @@ TouchPadState g_TouchState = {};
 static std::mutex g_LookMutex;
 static float g_LookDX = 0.0f, g_LookDY = 0.0f;
 
-void TouchConsumeLook(float &dx, float &dy)
+// Mouse counts -> stick deflection, for the vehicle camera. Matches what the
+// previous swipe build did (18 stick-units per screen side at 500 counts).
+static const float kStickPerCount = 18.0f / 500.0f;
+
+void TouchGetLook(float &mouseX, float &mouseY, float &stickX, float &stickY)
 {
-	std::lock_guard<std::mutex> lock(g_LookMutex);
-	dx = g_LookDX < -1.0f ? -1.0f : (g_LookDX > 1.0f ? 1.0f : g_LookDX);
-	dy = g_LookDY < -1.0f ? -1.0f : (g_LookDY > 1.0f ? 1.0f : g_LookDY);
-	g_LookDX = g_LookDY = 0.0f;
+	float dx, dy;
+	{
+		std::lock_guard<std::mutex> lock(g_LookMutex);
+		dx = g_LookDX;
+		dy = g_LookDY;
+		g_LookDX = g_LookDY = 0.0f;
+	}
+
+	mouseX = mouseY = stickX = stickY = 0.0f;
+
+	if (FrontEndMenuManager.GetIsMenuActive())
+		return;
+
+	CPlayerPed *player = FindPlayerPed();
+	if (player != nullptr && player->InVehicle()) {
+		stickX = dx * kStickPerCount;
+		stickY = dy * kStickPerCount;
+		if (stickX < -1.0f) stickX = -1.0f; else if (stickX > 1.0f) stickX = 1.0f;
+		if (stickY < -1.0f) stickY = -1.0f; else if (stickY > 1.0f) stickY = 1.0f;
+	} else {
+		mouseX = dx;
+		mouseY = dy;
+	}
 }
 
 // Keep in sync with TouchControlsView.BTN_* constants.

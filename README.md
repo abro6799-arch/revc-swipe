@@ -73,7 +73,10 @@ nunca se habían terminado de conectar, así que nada de esto funcionaba en la p
 - **Sin joystick derecho: toda la pantalla es la zona de cámara/apuntado.** Se quitó el stick derecho; cualquier
   dedo que toque un lugar libre (que no sea un botón ni el joystick izquierdo) desliza para mirar/apuntar, a pie
   y en vehículo. El movimiento se envía como desplazamiento por frame (`nativeAddLook`), sin zona muerta: la
-  vista gira lo que deslizas y se detiene al soltar. Sensibilidad: `LOOK_SENSITIVITY` en `TouchControlsView.java`.
+  vista gira lo que deslizas y se detiene al soltar. A pie, el deslizamiento entra como movimiento de mouse
+  (cámara y apuntado libre nativos del juego, sin zonas muertas, independiente de los FPS); en vehículo entra
+  como stick derecho. El apuntado libre (`FreeCam`) viene activado por defecto en Android. Sensibilidad:
+  `LOOK_SENSITIVITY`, `LOOK_VERTICAL_SCALE` y `AIM_SENSITIVITY_SCALE` en `TouchControlsView.java`.
 - **El botón de cámara (CAM) se superponía al minimapa** y se veía estirado/ovalado en vez de redondo (su
   hitbox era un rectángulo ancho, no un círculo). Movido a un costado, fuera del área del radar, y ahora
   circular como el resto de los botones.

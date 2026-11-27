@@ -13,6 +13,7 @@
 #include "Frontend.h"
 #include "PlayerPed.h"
 #include "PlayerInfo.h"
+#include "Pad.h"
 #include "CutsceneMgr.h"
 #include "General.h"
 
@@ -21,6 +22,26 @@ TouchPadState g_TouchState = {};
 // Swipe-to-look accumulator, written by the UI thread, drained by the game thread.
 static std::mutex g_LookMutex;
 static float g_LookDX = 0.0f, g_LookDY = 0.0f;
+
+// Cheat letters typed in the Java cheat box, waiting for the game thread.
+static std::mutex g_CheatMutex;
+static char g_CheatQueue[64];
+static int g_CheatCount = 0;
+
+void TouchProcessCheatQueue(void)
+{
+	char pending[64];
+	int count;
+	{
+		std::lock_guard<std::mutex> lock(g_CheatMutex);
+		count = g_CheatCount;
+		for (int i = 0; i < count; i++)
+			pending[i] = g_CheatQueue[i];
+		g_CheatCount = 0;
+	}
+	for (int i = 0; i < count; i++)
+		CPad::GetPad(0)->AddToPCCheatString(pending[i]);
+}
 
 // Mouse counts -> stick deflection, for the vehicle camera. Matches what the
 // previous swipe build did (18 stick-units per screen side at 500 counts).
@@ -89,6 +110,19 @@ JAVA_WRAPPER Java_com_revc_game_TouchControlsView_nativeAddLook(JNIEnv *env, job
 	std::lock_guard<std::mutex> lock(g_LookMutex);
 	g_LookDX += dx;
 	g_LookDY += dy;
+}
+
+JAVA_WRAPPER Java_com_revc_game_TouchControlsView_nativeCheatChar(JNIEnv *env, jobject obj, jint c)
+{
+	// The cheat matcher only knows upper-case letters and digits.
+	if (c >= 'a' && c <= 'z')
+		c -= 'a' - 'A';
+	if (!((c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')))
+		return;
+
+	std::lock_guard<std::mutex> lock(g_CheatMutex);
+	if (g_CheatCount < (int)sizeof(g_CheatQueue))
+		g_CheatQueue[g_CheatCount++] = (char)c;
 }
 
 JAVA_WRAPPER Java_com_revc_game_TouchControlsView_nativeSetMenuMouse(JNIEnv *env, jobject obj, jfloat x, jfloat y, jboolean down)

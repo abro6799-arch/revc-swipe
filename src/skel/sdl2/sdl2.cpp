@@ -1899,6 +1899,8 @@ Java_com_revc_game_TouchControlsView_nativeIsControllerConnected(JNIEnv *env, jo
 // the actual source of truth for what each SDL_CONTROLLER_BUTTON_* ends up doing.
 void CaptureTouchPad(RwInt32 padID)
 {
+    TouchProcessCheatQueue();
+
     if (ControlsManager.m_bFirstCapture == false) {
         memcpy(&ControlsManager.m_OldState, &ControlsManager.m_NewState, sizeof(ControlsManager.m_NewState));
     } else {

@@ -1,6 +1,9 @@
 package com.revc.game;
 
+import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.Context;
+import android.content.DialogInterface;
 import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
@@ -13,10 +16,18 @@ import android.graphics.RectF;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.text.InputFilter;
+import android.text.InputType;
 import android.view.DisplayCutout;
+import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowInsets;
+import android.view.WindowManager;
+import android.view.inputmethod.EditorInfo;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.TextView;
 
 /**
  * On-screen virtual gamepad, drawn directly over the SDL surface.
@@ -45,6 +56,7 @@ public class TouchControlsView extends View {
     private static native void nativeSetStick(int stick, float x, float y);
     private static native void nativeSetButton(int button, boolean pressed);
     private static native void nativeAddLook(float dx, float dy);
+    private static native void nativeCheatChar(int c);
     private static native void nativeSetMenuMouse(float x, float y, boolean down);
     private static native void nativeSkipCutscene();
     private static native int nativeGetGameContext(); // 0 = menu, 1 = on foot, 2 = in vehicle
@@ -71,6 +83,9 @@ public class TouchControlsView extends View {
     private static final int BTN_DPAD_DOWN = 13;
     private static final int BTN_DPAD_LEFT = 14;
     private static final int BTN_DPAD_RIGHT = 15;
+    // UI-only: opens the on-screen keyboard to type cheat codes. Never sent to
+    // the game as a pad button (see setPressed/handleUp).
+    private static final int BTN_KEYBOARD = 16;
 
     private static final int CONTEXT_MENU = 0;
     private static final int CONTEXT_ON_FOOT = 1;
@@ -168,6 +183,7 @@ public class TouchControlsView extends View {
             new Button(BTN_DPAD_DOWN, "↓"),
             new Button(BTN_DPAD_LEFT, "←"),
             new Button(BTN_DPAD_RIGHT, "→"),
+            new Button(BTN_KEYBOARD, "KEY"),
     };
 
     private int width, height;
@@ -276,7 +292,7 @@ public class TouchControlsView extends View {
     // label, not on top of it (see onDraw). Loaded once here; buttons.icon
     // just points at whichever of these applies for the current context.
     private final Bitmap icRun, icJump, icShoot, icEnterVehicle, icExitVehicle,
-            icPhone, icAim, icCamera, icAccelerate, icBrake, icHandbrake, icRadio, icHorn;
+            icPhone, icAim, icCamera, icAccelerate, icBrake, icHandbrake, icRadio, icHorn, icKeyboard;
 
     private Bitmap loadIcon(Context context, int resId) {
         return BitmapFactory.decodeResource(context.getResources(), resId);
@@ -294,6 +310,7 @@ public class TouchControlsView extends View {
         icPhone = loadIcon(context, R.drawable.ic_phone);
         icAim = loadIcon(context, R.drawable.ic_aim);
         icCamera = loadIcon(context, R.drawable.ic_camera);
+        icKeyboard = loadIcon(context, R.drawable.ic_keyboard);
         icAccelerate = loadIcon(context, R.drawable.ic_accelerate);
         icBrake = loadIcon(context, R.drawable.ic_brake);
         icHandbrake = loadIcon(context, R.drawable.ic_handbrake);
@@ -576,6 +593,11 @@ public class TouchControlsView extends View {
         b(BTN_SELECT).label = "CAM";
         b(BTN_SELECT).icon = icCamera;
 
+        // Cheat keyboard, right next to the camera button, same size.
+        placeCircle(BTN_KEYBOARD, camCx + camR * 2f + margin * 0.5f, areaTop + margin + camR, camR);
+        b(BTN_KEYBOARD).label = "KEY";
+        b(BTN_KEYBOARD).icon = icKeyboard;
+
         // Start (pause), top-right corner.
         placeRect(BTN_START, areaRight - margin - baseRadius * 0.7f, areaTop + margin, areaRight - margin, areaTop + margin + baseRadius * 0.35f);
         b(BTN_START).label = "≡";
@@ -646,6 +668,10 @@ public class TouchControlsView extends View {
         placeCircle(BTN_SELECT, camCx, areaTop + margin + camR, camR);
         b(BTN_SELECT).label = "CAM";
         b(BTN_SELECT).icon = icCamera;
+
+        placeCircle(BTN_KEYBOARD, camCx + camR * 2f + margin * 0.5f, areaTop + margin + camR, camR);
+        b(BTN_KEYBOARD).label = "KEY";
+        b(BTN_KEYBOARD).icon = icKeyboard;
 
         // Start (pause) -- was never placed in this context at all, so there
         // was simply no way to pause while driving. Same top-right spot as
@@ -1146,16 +1172,104 @@ public class TouchControlsView extends View {
         if (lookPointerId == pointerId) {
             lookPointerId = -1;
         }
+        boolean openCheatBox = false;
         for (Button btn : buttons) {
             if (btn.pointerId == pointerId) {
                 btn.pointerId = -1;
                 setPressed(btn, false);
+                if (btn.id == BTN_KEYBOARD && btn.visible && !editMode)
+                    openCheatBox = true;
             }
         }
         if (menuMousePointerId == pointerId) {
             menuMousePointerId = -1;
             nativeSetMenuMouse(0f, 0f, false);
         }
+        if (openCheatBox)
+            showCheatDialog();
+    }
+
+    private AlertDialog cheatDialog;
+
+    /**
+     * Opens Android's on-screen keyboard in a small box. The letters typed are
+     * fed, in order, to the game's own cheat matcher -- the same one the PC
+     * keyboard uses -- so any cheat code works exactly as it would on PC.
+     */
+    private void showCheatDialog() {
+        final Context ctx = getContext();
+        if (!(ctx instanceof Activity) || ((Activity) ctx).isFinishing())
+            return;
+        if (cheatDialog != null && cheatDialog.isShowing())
+            return;
+
+        final float dp = getResources().getDisplayMetrics().density;
+
+        final EditText input = new EditText(ctx);
+        input.setHint("Escribe el truco");
+        input.setSingleLine(true);
+        // Plain upper-case text: no suggestions, no autocorrect, and no
+        // full-screen keyboard that would hide the box in landscape.
+        input.setInputType(InputType.TYPE_CLASS_TEXT
+                | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
+                | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+                | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD);
+        input.setImeOptions(EditorInfo.IME_ACTION_DONE
+                | EditorInfo.IME_FLAG_NO_EXTRACT_UI
+                | EditorInfo.IME_FLAG_NO_FULLSCREEN);
+        input.setFilters(new InputFilter[]{new InputFilter.AllCaps(), new InputFilter.LengthFilter(40)});
+
+        LinearLayout box = new LinearLayout(ctx);
+        int pad = (int) (20 * dp);
+        box.setPadding(pad, (int) (8 * dp), pad, 0);
+        box.addView(input, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+
+        final AlertDialog dlg = new AlertDialog.Builder(ctx)
+                .setTitle("Trucos")
+                .setView(box)
+                .setPositiveButton("ACTIVAR", null)
+                .setNegativeButton("CANCELAR", null)
+                .create();
+
+        final Runnable submit = new Runnable() {
+            @Override
+            public void run() {
+                String code = input.getText().toString();
+                for (int i = 0; i < code.length(); i++)
+                    nativeCheatChar(code.charAt(i));
+                dlg.dismiss();
+            }
+        };
+
+        input.setOnEditorActionListener(new TextView.OnEditorActionListener() {
+            @Override
+            public boolean onEditorAction(TextView v, int actionId, KeyEvent event) {
+                boolean enter = event != null && event.getKeyCode() == KeyEvent.KEYCODE_ENTER
+                        && event.getAction() == KeyEvent.ACTION_DOWN;
+                if (actionId == EditorInfo.IME_ACTION_DONE || enter) {
+                    submit.run();
+                    return true;
+                }
+                return false;
+            }
+        });
+
+        cheatDialog = dlg;
+        if (dlg.getWindow() != null) {
+            dlg.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE
+                    | WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        }
+        dlg.show();
+        // Set after show() so the dialog stays open on its own terms and the
+        // ACTIVAR button runs the same path as the keyboard's Done key.
+        dlg.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                submit.run();
+            }
+        });
+        input.requestFocus();
     }
 
     /** Called on a context switch so nothing is left "stuck" pressed from the old layout. */
@@ -1180,6 +1294,8 @@ public class TouchControlsView extends View {
 
     private void setPressed(Button btn, boolean pressed) {
         btn.pressed = pressed;
+        if (btn.id == BTN_KEYBOARD)
+            return; // UI-only: handled in handleUp, never a gamepad button
         nativeSetButton(btn.id, pressed);
     }
 

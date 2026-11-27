@@ -63,6 +63,12 @@ extern TouchPadState g_TouchState;
 // -1..1 stick deflection instead. Whichever one doesn't apply is zero.
 void TouchGetLook(float &mouseX, float &mouseY, float &stickX, float &stickY);
 
+// Cheat codes typed on the on-screen keyboard (see the KEY button in
+// TouchControlsView.java). Java queues letters from the UI thread; the game
+// thread feeds them to the same cheat matcher the PC keyboard uses, one per
+// call, once per frame.
+void TouchProcessCheatQueue(void);
+
 #endif
 
 #endif //REVC_TOUCHCONTROLS_H

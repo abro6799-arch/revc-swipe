@@ -42,7 +42,6 @@ android {
                     // files, which this engine (lots of small cross-file calls
                     // in the per-ped / per-entity loops) benefits from. Same
                     // game, same visuals, same ped/car counts -- just faster code.
-                    arguments '-DCMAKE_INTERPROCEDURAL_OPTIMIZATION=ON'
                 }
             }
 

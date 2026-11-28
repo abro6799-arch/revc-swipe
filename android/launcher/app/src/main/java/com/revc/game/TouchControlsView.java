@@ -16,6 +16,7 @@ import android.graphics.RectF;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.text.InputFilter;
 import android.text.InputType;
 import android.view.DisplayCutout;
@@ -86,6 +87,10 @@ public class TouchControlsView extends View {
     // UI-only: opens the on-screen keyboard to type cheat codes. Never sent to
     // the game as a pad button (see setPressed/handleUp).
     private static final int BTN_KEYBOARD = 16;
+    // UI-only steering arrows for cars. They drive the left stick's X axis
+    // (see updateSteering) and are never sent to the game as pad buttons.
+    private static final int BTN_STEER_LEFT = 17;
+    private static final int BTN_STEER_RIGHT = 18;
 
     private static final int CONTEXT_MENU = 0;
     private static final int CONTEXT_ON_FOOT = 1;
@@ -184,6 +189,8 @@ public class TouchControlsView extends View {
             new Button(BTN_DPAD_LEFT, "←"),
             new Button(BTN_DPAD_RIGHT, "→"),
             new Button(BTN_KEYBOARD, "KEY"),
+            new Button(BTN_STEER_LEFT, "◀"),
+            new Button(BTN_STEER_RIGHT, "▶"),
     };
 
     private int width, height;
@@ -292,7 +299,7 @@ public class TouchControlsView extends View {
     // label, not on top of it (see onDraw). Loaded once here; buttons.icon
     // just points at whichever of these applies for the current context.
     private final Bitmap icRun, icJump, icShoot, icEnterVehicle, icExitVehicle,
-            icPhone, icAim, icCamera, icAccelerate, icBrake, icHandbrake, icRadio, icHorn, icKeyboard;
+            icPhone, icAim, icCamera, icAccelerate, icBrake, icHandbrake, icRadio, icHorn, icKeyboard, icSteerLeft, icSteerRight;
 
     private Bitmap loadIcon(Context context, int resId) {
         return BitmapFactory.decodeResource(context.getResources(), resId);
@@ -311,6 +318,8 @@ public class TouchControlsView extends View {
         icAim = loadIcon(context, R.drawable.ic_aim);
         icCamera = loadIcon(context, R.drawable.ic_camera);
         icKeyboard = loadIcon(context, R.drawable.ic_keyboard);
+        icSteerLeft = loadIcon(context, R.drawable.ic_steer_left);
+        icSteerRight = loadIcon(context, R.drawable.ic_steer_right);
         icAccelerate = loadIcon(context, R.drawable.ic_accelerate);
         icBrake = loadIcon(context, R.drawable.ic_brake);
         icHandbrake = loadIcon(context, R.drawable.ic_handbrake);
@@ -604,7 +613,7 @@ public class TouchControlsView extends View {
     }
 
     private void layoutVehicle(float margin, float baseRadius) {
-        leftStick.visible = true;  // steering
+        leftStick.visible = !VEHICLE_STEER_ARROWS; // steering: analog stick, or the arrows below
         rightStick.visible = false; // camera = swipe anywhere on screen
 
         // Big gas/brake pedals, stacked to the right of the right stick area,
@@ -672,6 +681,20 @@ public class TouchControlsView extends View {
         placeCircle(BTN_KEYBOARD, camCx + camR * 2f + margin * 0.5f, areaTop + margin + camR, camR);
         b(BTN_KEYBOARD).label = "KEY";
         b(BTN_KEYBOARD).icon = icKeyboard;
+
+        // Steering arrows where the stick used to be (the stick stays as an
+        // invisible layout anchor, like the right stick, so every other
+        // button keeps its position).
+        if (VEHICLE_STEER_ARROWS) {
+            float arrowR = baseRadius * 0.62f;
+            float arrowOff = arrowR * 1.15f;
+            placeCircle(BTN_STEER_LEFT, leftStick.center.x - arrowOff, leftStick.center.y, arrowR);
+            placeCircle(BTN_STEER_RIGHT, leftStick.center.x + arrowOff, leftStick.center.y, arrowR);
+            b(BTN_STEER_LEFT).label = "IZQ.";
+            b(BTN_STEER_LEFT).icon = icSteerLeft;
+            b(BTN_STEER_RIGHT).label = "DER.";
+            b(BTN_STEER_RIGHT).icon = icSteerRight;
+        }
 
         // Start (pause) -- was never placed in this context at all, so there
         // was simply no way to pause while driving. Same top-right spot as
@@ -1302,8 +1325,58 @@ public class TouchControlsView extends View {
         }
     }
 
+    // In a car, steer with left/right arrow buttons instead of the analog
+    // stick. false = the original analog stick.
+    private static final boolean VEHICLE_STEER_ARROWS = true;
+
+    // Digital arrows would otherwise slam the wheel to full lock instantly,
+    // which spins a car out at speed. So a held arrow starts at this much lock
+    // and ramps to full over about a quarter of a second.
+    private static final float STEER_START = 0.45f;
+    private static final float STEER_RAMP_PER_SEC = 2.0f;
+
+    private int steerDir = 0;
+    private float steerValue = 0f;
+    private long steerLastMs = 0;
+
+    private final Runnable steerTick = new Runnable() {
+        @Override
+        public void run() {
+            if (steerDir == 0)
+                return;
+            long now = SystemClock.uptimeMillis();
+            float dt = Math.min(0.05f, (now - steerLastMs) / 1000f);
+            steerLastMs = now;
+            float mag = Math.min(1f, Math.abs(steerValue) + STEER_RAMP_PER_SEC * dt);
+            steerValue = steerDir * mag;
+            nativeSetStick(STICK_LEFT, steerValue, 0f);
+            postDelayed(this, 16);
+        }
+    };
+
+    private void updateSteering() {
+        int dir = (b(BTN_STEER_RIGHT).pressed ? 1 : 0) - (b(BTN_STEER_LEFT).pressed ? 1 : 0);
+        removeCallbacks(steerTick);
+        if (dir == 0) {
+            steerDir = 0;
+            steerValue = 0f;
+            nativeSetStick(STICK_LEFT, 0f, 0f);
+            return;
+        }
+        if (dir != steerDir)
+            steerValue = dir * STEER_START;
+        steerDir = dir;
+        steerLastMs = SystemClock.uptimeMillis();
+        nativeSetStick(STICK_LEFT, steerValue, 0f);
+        postDelayed(steerTick, 16);
+    }
+
     private void setPressed(Button btn, boolean pressed) {
         btn.pressed = pressed;
+        if (btn.id == BTN_STEER_LEFT || btn.id == BTN_STEER_RIGHT) {
+            updateSteering();
+            return; // UI-only: drives the left stick, never a gamepad button
+        }
         if (btn.id == BTN_KEYBOARD)
             return; // UI-only: handled in handleUp, never a gamepad button
         nativeSetButton(btn.id, pressed);

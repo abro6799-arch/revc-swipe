@@ -1093,7 +1093,7 @@ public class TouchControlsView extends View {
         for (Button btn : buttons) {
             if (btn.visible && btn.pointerId == -1 && btn.hitRect.contains(x, y)) {
                 btn.pointerId = pointerId;
-                setPressed(btn, true);
+                setPressed(btn, isToggleButton(btn) ? !btn.pressed : true);
                 if (currentContext == CONTEXT_CUTSCENE && btn.id == BTN_CROSS) {
                     // Skip is a one-shot action -- call it directly instead of
                     // relying on a synthesized Cross press making it through
@@ -1176,7 +1176,8 @@ public class TouchControlsView extends View {
         for (Button btn : buttons) {
             if (btn.pointerId == pointerId) {
                 btn.pointerId = -1;
-                setPressed(btn, false);
+                if (!isToggleButton(btn))
+                    setPressed(btn, false);
                 if (btn.id == BTN_KEYBOARD && btn.visible && !editMode)
                     openCheatBox = true;
             }
@@ -1190,6 +1191,15 @@ public class TouchControlsView extends View {
     }
 
     private AlertDialog cheatDialog;
+
+    // The crosshair button (APUNTAR) is a toggle on foot: tap once to start
+    // aiming, tap again to stop, instead of having to hold it. In a vehicle the
+    // same button is the handbrake and stays hold-to-use.
+    private static final boolean AIM_BUTTON_IS_TOGGLE = true;
+
+    private boolean isToggleButton(Button btn) {
+        return AIM_BUTTON_IS_TOGGLE && btn.id == BTN_R1 && currentContext == CONTEXT_ON_FOOT;
+    }
 
     /**
      * Opens Android's on-screen keyboard in a small box. The letters typed are

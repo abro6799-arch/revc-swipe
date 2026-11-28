@@ -616,13 +616,16 @@ public class TouchControlsView extends View {
         leftStick.visible = !VEHICLE_STEER_ARROWS; // steering: analog stick, or the arrows below
         rightStick.visible = false; // camera = swipe anywhere on screen
 
-        // Big gas/brake pedals, stacked to the right of the right stick area,
-        // large enough to hit reliably without looking.
+        // Big gas/brake pedals along the bottom edge, GAS in the right corner
+        // and FRENO right beside it, large enough to hit reliably without
+        // looking (steering arrows are in the opposite corner).
         float pedalW = baseRadius * 0.9f;
         float pedalH = baseRadius * 1.0f;
-        float px = rightStick.center.x - baseRadius * 2.1f;
-        placeRect(BTN_CROSS, px - pedalW / 2, areaBottom - margin - pedalH, px + pedalW / 2, areaBottom - margin);
-        placeRect(BTN_SQUARE, px - pedalW / 2, areaBottom - margin - pedalH * 2.1f, px + pedalW / 2, areaBottom - margin - pedalH * 1.1f);
+        float pedalGap = margin * 0.35f;
+        float gasRight = areaRight - margin;
+        float gasLeft = gasRight - pedalW;
+        placeRect(BTN_CROSS, gasLeft, areaBottom - margin - pedalH, gasRight, areaBottom - margin);
+        placeRect(BTN_SQUARE, gasLeft - pedalGap - pedalW, areaBottom - margin - pedalH, gasLeft - pedalGap, areaBottom - margin);
         b(BTN_CROSS).label = "GAS";
         b(BTN_CROSS).icon = icAccelerate;
         b(BTN_SQUARE).label = "FRENO";

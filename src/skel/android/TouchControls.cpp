@@ -14,6 +14,7 @@
 #include "PlayerPed.h"
 #include "PlayerInfo.h"
 #include "Pad.h"
+#include "Vehicle.h"
 #include "CutsceneMgr.h"
 #include "General.h"
 
@@ -191,8 +192,14 @@ Java_com_revc_game_TouchControlsView_nativeGetGameContext(JNIEnv *env, jobject o
 		return 3;
 
 	CPlayerPed *player = FindPlayerPed();
-	if (player != nullptr && player->InVehicle())
+	if (player != nullptr && player->InVehicle()) {
+		// 4 = in a helicopter (flown with the analog stick, not the steering
+		// arrows); any other vehicle is 2.
+		CVehicle *veh = player->m_pMyVehicle;
+		if (veh != nullptr && veh->IsHeli())
+			return 4;
 		return 2;
+	}
 
 	return 1;
 }

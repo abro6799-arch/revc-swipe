@@ -149,8 +149,8 @@ public class GameActivity extends SDLActivity {
 
     private void requestFullStorageAccess() {
         Toast.makeText(this,
-                "Concedé el permiso \"Todos los archivos\" y volvé a abrir reVC.\n"
-                        + "Copiá los archivos del juego en: Almacenamiento interno/" + GAME_FOLDER_NAME,
+                "Grant the \"All files access\" permission and reopen reVC.\n"
+                        + "Copy the game files to: Internal storage/" + GAME_FOLDER_NAME,
                 Toast.LENGTH_LONG).show();
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {

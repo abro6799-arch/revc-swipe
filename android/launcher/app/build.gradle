@@ -2,6 +2,10 @@ plugins {
     alias(libs.plugins.android.application)
 }
 
+// GitHub numbers every build run. Used below as an ever-increasing versionCode
+// so Android always treats a new build as an upgrade of the installed one.
+def ciRunNumber = System.getenv("GITHUB_RUN_NUMBER")
+
 android {
 
     namespace 'com.revc.game'
@@ -11,7 +15,7 @@ android {
         applicationId "com.revc.game"
         minSdk 24
         targetSdk 35
-        versionCode 12
+        versionCode(ciRunNumber ? 1000 + ciRunNumber.toInteger() : 12)
         versionName "1.0.11"
 
         ndkVersion '27.2.12479018'
@@ -30,9 +34,25 @@ android {
         buildConfigField 'String', 'GAME_FOLDER_NAME', '"reVC"'
     }
 
+    signingConfigs {
+        // One FIXED key for every build. Before, release and debug were signed
+        // with the build server's throwaway debug key, which is different on
+        // every run, so Android refused to install a new build over the old one
+        // ("App not installed" / "conflicts with an existing package"). With the
+        // same key every time, a new APK installs straight over the old one.
+        // (Sideload-only key: this is not a Play Store signing key.)
+        sideload {
+            storeFile file('sideload.p12')
+            storeType 'pkcs12'
+            storePassword 'sideload'
+            keyAlias 'sideload'
+            keyPassword 'sideload'
+        }
+    }
+
     buildTypes {
         release {
-            signingConfig signingConfigs.debug
+            signingConfig signingConfigs.sideload
 
             externalNativeBuild {
                 cmake {
@@ -55,7 +75,7 @@ android {
         }
 
         debug {
-            signingConfig signingConfigs.debug
+            signingConfig signingConfigs.sideload
 
             externalNativeBuild {
                 cmake {

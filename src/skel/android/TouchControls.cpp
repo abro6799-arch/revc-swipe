@@ -213,7 +213,13 @@ Java_com_revc_game_TouchControlsView_nativeGetGameContext(JNIEnv *env, jobject o
 		// 4 = a helicopter or plane, real or RC: flown with the analog stick
 		// (pitch + roll need both axes), not the steering arrows.
 		// Any other vehicle is 2.
-		if (veh->IsHeli() || veh->IsPlane())
+		//
+		// RC toys are all created as plain CAutomobile objects (see
+		// CRemote::GivePlayerRemoteControlledCar), so the RC helicopter is not
+		// IsHeli(); the game only knows what it is from its appearance.
+		eVehicleAppearance look = veh->GetVehicleAppearance();
+		if (veh->IsHeli() || veh->IsPlane() ||
+		    look == VEHICLE_APPEARANCE_HELI || look == VEHICLE_APPEARANCE_PLANE)
 			return 4;
 		return 2;
 	}

@@ -15,6 +15,7 @@
 #include "PlayerInfo.h"
 #include "Pad.h"
 #include "Vehicle.h"
+#include "World.h"
 #include "CutsceneMgr.h"
 #include "General.h"
 
@@ -48,6 +49,23 @@ void TouchProcessCheatQueue(void)
 // previous swipe build did (18 stick-units per screen side at 500 counts).
 static const float kStickPerCount = 18.0f / 500.0f;
 
+// The vehicle the player is controlling right now. During RC missions (the
+// Toyz RC helicopter, plane and car) the game keeps the remote-controlled
+// vehicle in its own slot, separate from whatever the player is sitting in
+// (the van) or standing next to, so it has to be checked first.
+static CVehicle *TouchControlledVehicle(void)
+{
+	CVehicle *remote = CWorld::Players[CWorld::PlayerInFocus].m_pRemoteVehicle;
+	if (remote != nullptr)
+		return remote;
+
+	CPlayerPed *player = FindPlayerPed();
+	if (player != nullptr && player->InVehicle())
+		return player->m_pMyVehicle;
+
+	return nullptr;
+}
+
 void TouchGetLook(float &mouseX, float &mouseY, float &stickX, float &stickY)
 {
 	float dx, dy;
@@ -63,8 +81,7 @@ void TouchGetLook(float &mouseX, float &mouseY, float &stickX, float &stickY)
 	if (FrontEndMenuManager.GetIsMenuActive())
 		return;
 
-	CPlayerPed *player = FindPlayerPed();
-	if (player != nullptr && player->InVehicle()) {
+	if (TouchControlledVehicle() != nullptr) {
 		stickX = dx * kStickPerCount;
 		stickY = dy * kStickPerCount;
 		if (stickX < -1.0f) stickX = -1.0f; else if (stickX > 1.0f) stickX = 1.0f;
@@ -191,12 +208,12 @@ Java_com_revc_game_TouchControlsView_nativeGetGameContext(JNIEnv *env, jobject o
 	if (CCutsceneMgr::IsRunning())
 		return 3;
 
-	CPlayerPed *player = FindPlayerPed();
-	if (player != nullptr && player->InVehicle()) {
-		// 4 = in a helicopter (flown with the analog stick, not the steering
-		// arrows); any other vehicle is 2.
-		CVehicle *veh = player->m_pMyVehicle;
-		if (veh != nullptr && veh->IsHeli())
+	CVehicle *veh = TouchControlledVehicle();
+	if (veh != nullptr) {
+		// 4 = a helicopter or plane, real or RC: flown with the analog stick
+		// (pitch + roll need both axes), not the steering arrows.
+		// Any other vehicle is 2.
+		if (veh->IsHeli() || veh->IsPlane())
 			return 4;
 		return 2;
 	}

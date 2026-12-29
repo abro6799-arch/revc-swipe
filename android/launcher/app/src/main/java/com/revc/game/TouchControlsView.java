@@ -555,8 +555,8 @@ public class TouchControlsView extends View {
         placeRect(BTN_CROSS, areaRight - w - width * 0.04f, areaBottom - h - height * 0.05f, areaRight - width * 0.04f, areaBottom - height * 0.05f);
         b(BTN_CROSS).label = "JUMP";
         // Skip: round arrow button, bottom right, in the same art as the rest.
-        float skipR = baseRadius * 0.5f;
-        placeCircle(BTN_CROSS, areaRight - margin - skipR, areaBottom - margin - skipR, skipR);
+        float skipR = height * 0.075f;
+        placeCircle(BTN_CROSS, areaRight - skipR * 1.6f, areaBottom - skipR * 1.5f, skipR);
         if (skipArt == null) skipArt = loadIcon(getContext(), R.drawable.ic_skip);
         b(BTN_CROSS).icon = skipArt;
     }

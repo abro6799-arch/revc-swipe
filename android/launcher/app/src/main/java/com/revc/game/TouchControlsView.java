@@ -58,6 +58,10 @@ public class TouchControlsView extends View {
     private static native void nativeSetButton(int button, boolean pressed);
     private static native void nativeAddLook(float dx, float dy);
     private static native void nativeSpawnVehicle(int model);
+    private static native boolean nativeIsNearVehicle();
+    private boolean nearVehicle;
+    private static native boolean nativeIsPhoneRinging();
+    private boolean phoneRinging;
 
     // In model-number order, starting at 130 (MI_LANDSTAL).
     private static final String[] VEHICLES = "LANDSTAL,IDAHO,STINGER,LINERUN,PEREN,SENTINEL,RIO,FIRETRUCK,TRASH,STRETCH,MANANA,INFERNUS,VOODOO,PONY,MULE,CHEETAH,AMBULAN,FBICAR,MOONBEAM,ESPERANT,TAXI,WASHING,BOBCAT,MRWHOOP,BFINJECT,HUNTER,POLICE,ENFORCER,SECURICA,BANSHEE,PREDATOR,BUS,RHINO,BARRACKS,CUBAN,CHOPPER,ANGEL,COACH,CABBIE,STALLION,RUMPO,RCBANDIT,ROMERO,PACKER,SENTXS,ADMIRAL,SQUALO,SEASPAR,PIZZABOY,GANGBUR,AIRTRAIN,DEADDODO,SPEEDER,REEFER,TROPIC,FLATBED,YANKEE,CADDY,ZEBRA,TOPFUN,SKIMMER,PCJ600,FAGGIO,FREEWAY,RCBARON,RCRAIDER,GLENDALE,OCEANIC,SANCHEZ,SPARROW,PATRIOT,LOVEFIST,COASTG,DINGHY,HERMES,SABRE,SABRETUR,PHEONIX,WALTON,REGINA,COMET,DELUXO,BURRITO,SPAND,MARQUIS,BAGGAGE,KAUFMAN,MAVERICK,VCNMAV,RANCHER,FBIRANCH,VIRGO,GREENWOO,JETMAX,HOTRING,SANDKING,BLISTAC,POLMAV,BOXVILLE,BENSON,MESA,RCGOBLIN,HOTRINA,HOTRINB,BLOODRA,BLOODRB,VICECHEE".split(",");
@@ -306,6 +310,16 @@ public class TouchControlsView extends View {
             try {
                 ctx = nativeGetGameContext();
                 controllerConnected = nativeIsControllerConnected();
+                boolean ringing = nativeIsPhoneRinging();
+                if (ringing != phoneRinging) {
+                    phoneRinging = ringing;
+                    invalidate();
+                }
+                boolean near = nativeIsNearVehicle();
+                if (near != nearVehicle) {
+                    nearVehicle = near;
+                    invalidate();
+                }
                 if (RENDER_SCALE_UI_ENABLED && !renderScaleApplied) {
                     nativeSetRenderScale(renderScalePercent);
                     if (nativeGetRenderScale() == renderScalePercent) renderScaleApplied = true;
@@ -540,10 +554,16 @@ public class TouchControlsView extends View {
         float h = height * 0.09f;
         placeRect(BTN_CROSS, areaRight - w - width * 0.04f, areaBottom - h - height * 0.05f, areaRight - width * 0.04f, areaBottom - height * 0.05f);
         b(BTN_CROSS).label = "JUMP";
+        // Skip: round arrow button, bottom right, in the same art as the rest.
+        float skipR = baseRadius * 0.5f;
+        placeCircle(BTN_CROSS, areaRight - margin - skipR, areaBottom - margin - skipR, skipR);
+        if (skipArt == null) skipArt = loadIcon(getContext(), R.drawable.ic_skip);
+        b(BTN_CROSS).icon = skipArt;
     }
 
     /** Frontend menus are D-Pad + confirm/cancel + Start driven -- no mouse, no sticks. */
     private Bitmap[] menuArt;
+    private Bitmap skipArt;
 
     private void layoutMenu(float margin, float baseRadius) {
         leftStick.visible = false;
@@ -750,6 +770,11 @@ public class TouchControlsView extends View {
 
     @Override
     protected void onDraw(Canvas canvas) {
+        // Enter button only shows next to a vehicle (always in the layout editor).
+        if (currentContext == CONTEXT_ON_FOOT) b(BTN_TRIANGLE).visible = editMode || nearVehicle;
+        if (currentContext == CONTEXT_ON_FOOT) b(BTN_L1).visible = editMode || phoneRinging;
+        // In game the minimap opens the pause menu, so no menu button there.
+        if (isPlaying()) b(BTN_START).visible = false;
         if (leftStick.visible) drawStick(canvas, leftStick);
         if (rightStick.visible) drawStick(canvas, rightStick);
 
@@ -1011,7 +1036,17 @@ public class TouchControlsView extends View {
         contextPoller.postDelayed(() -> nativeSetButton(id, false), 100);
     }
 
+    private boolean isPlaying() {
+        return currentContext != 0 && currentContext != 3; // not menu, not cutscene
+    }
+
     private void handleDown(int pointerId, float x, float y) {
+        // Tap the minimap (top left, scales with screen height) for the pause menu.
+        if (!editMode && isPlaying() && x > height * 0.05f && x < height * 0.28f
+                && y > height * 0.05f && y < height * 0.28f) {
+            pulseButton(BTN_START);
+            return;
+        }
         if (!editMode && currentContext == CONTEXT_ON_FOOT && onWeaponIcon(x, y)) {
             weaponPointerId = pointerId;
             weaponDownX = x;

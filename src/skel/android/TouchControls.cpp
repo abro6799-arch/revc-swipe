@@ -29,6 +29,8 @@
 
 static std::atomic<bool> g_PhoneRinging(false);
 static std::atomic<bool> g_HideFire(false);
+// 0 melee, 1 thrown, 2 aimable gun or camera, 3 detonator
+static std::atomic<int> g_WeaponKind(0);
 
 static std::atomic<bool> g_NearVehicle(false);
 
@@ -96,6 +98,11 @@ void TouchProcessCheatQueue(void)
 {
 	SpawnPickedVehicle();
 	UpdateNearVehicle();
+	if (FindPlayerPed() != nil) {
+		int w = FindPlayerPed()->GetWeapon()->m_eWeaponType;
+		g_WeaponKind = w <= WEAPONTYPE_CHAINSAW ? 0 : w <= WEAPONTYPE_MOLOTOV ? 1
+			: w == WEAPONTYPE_DETONATOR ? 3 : 2;
+	}
 	{
 		// No separate fire button in cars and helicopters, except the armed ones.
 		CVehicle *v = FindPlayerPed() ? FindPlayerVehicle() : nil;
@@ -222,6 +229,11 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_revc_game_TouchControlsView_nativ
 extern "C" JNIEXPORT jboolean JNICALL Java_com_revc_game_TouchControlsView_nativeIsFireHidden(JNIEnv *env, jobject obj)
 {
 	return g_HideFire ? JNI_TRUE : JNI_FALSE;
+}
+
+extern "C" JNIEXPORT jint JNICALL Java_com_revc_game_TouchControlsView_nativeWeaponKind(JNIEnv *env, jobject obj)
+{
+	return g_WeaponKind;
 }
 
 extern "C" JNIEXPORT jboolean JNICALL Java_com_revc_game_TouchControlsView_nativeIsNearVehicle(JNIEnv *env, jobject obj)

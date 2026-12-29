@@ -873,15 +873,20 @@ public class TouchControlsView extends View {
         labelPaint.setTextSize(startSize); // restore for the next button
     }
 
-    private void drawStick(Canvas canvas, Stick s) {
-        boolean active = s.pointerId != -1;
-        PointF base = s.center;
+    private Bitmap stickBaseArt, stickKnobArt;
+    private final RectF stickRect = new RectF();
 
-        fillPaint.setAlpha(50);
-        canvas.drawCircle(base.x, base.y, s.baseRadius, fillPaint);
-        canvas.drawCircle(base.x, base.y, s.baseRadius, strokePaint);
-        fillPaint.setAlpha(active ? 150 : 90);
-        canvas.drawCircle(s.knob.x, s.knob.y, s.knobRadius, fillPaint);
+    private void drawStick(Canvas canvas, Stick s) {
+        if (stickBaseArt == null) {
+            stickBaseArt = loadIcon(getContext(), R.drawable.ic_stick_base);
+            stickKnobArt = loadIcon(getContext(), R.drawable.ic_stick_knob);
+        }
+        float r = s.baseRadius;
+        stickRect.set(s.center.x - r, s.center.y - r, s.center.x + r, s.center.y + r);
+        canvas.drawBitmap(stickBaseArt, null, stickRect, iconPaint);
+        float k = s.knobRadius;
+        stickRect.set(s.knob.x - k, s.knob.y - k, s.knob.x + k, s.knob.y + k);
+        canvas.drawBitmap(stickKnobArt, null, stickRect, iconPaint);
     }
 
     @Override

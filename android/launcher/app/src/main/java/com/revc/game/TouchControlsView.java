@@ -62,6 +62,8 @@ public class TouchControlsView extends View {
     private boolean nearVehicle;
     private static native boolean nativeIsPhoneRinging();
     private boolean phoneRinging;
+    private static native boolean nativeIsFireHidden();
+    private boolean fireHidden;
 
     // In model-number order, starting at 130 (MI_LANDSTAL).
     private static final String[] VEHICLES = "LANDSTAL,IDAHO,STINGER,LINERUN,PEREN,SENTINEL,RIO,FIRETRUCK,TRASH,STRETCH,MANANA,INFERNUS,VOODOO,PONY,MULE,CHEETAH,AMBULAN,FBICAR,MOONBEAM,ESPERANT,TAXI,WASHING,BOBCAT,MRWHOOP,BFINJECT,HUNTER,POLICE,ENFORCER,SECURICA,BANSHEE,PREDATOR,BUS,RHINO,BARRACKS,CUBAN,CHOPPER,ANGEL,COACH,CABBIE,STALLION,RUMPO,RCBANDIT,ROMERO,PACKER,SENTXS,ADMIRAL,SQUALO,SEASPAR,PIZZABOY,GANGBUR,AIRTRAIN,DEADDODO,SPEEDER,REEFER,TROPIC,FLATBED,YANKEE,CADDY,ZEBRA,TOPFUN,SKIMMER,PCJ600,FAGGIO,FREEWAY,RCBARON,RCRAIDER,GLENDALE,OCEANIC,SANCHEZ,SPARROW,PATRIOT,LOVEFIST,COASTG,DINGHY,HERMES,SABRE,SABRETUR,PHEONIX,WALTON,REGINA,COMET,DELUXO,BURRITO,SPAND,MARQUIS,BAGGAGE,KAUFMAN,MAVERICK,VCNMAV,RANCHER,FBIRANCH,VIRGO,GREENWOO,JETMAX,HOTRING,SANDKING,BLISTAC,POLMAV,BOXVILLE,BENSON,MESA,RCGOBLIN,HOTRINA,HOTRINB,BLOODRA,BLOODRB,VICECHEE".split(",");
@@ -313,6 +315,11 @@ public class TouchControlsView extends View {
                 boolean ringing = nativeIsPhoneRinging();
                 if (ringing != phoneRinging) {
                     phoneRinging = ringing;
+                    invalidate();
+                }
+                boolean hide = nativeIsFireHidden();
+                if (hide != fireHidden) {
+                    fireHidden = hide;
                     invalidate();
                 }
                 boolean near = nativeIsNearVehicle();
@@ -651,8 +658,7 @@ public class TouchControlsView extends View {
         corner(BTN_CROSS, icAccelerate, 0.55f, 0.55f, 0.55f, margin, u);
         corner(BTN_SQUARE, icBrake, 1.95f, 0.55f, 0.55f, margin, u);
         corner(BTN_TRIANGLE, icExitVehicle, 0.45f, 1.95f, 0.42f, margin, u);
-        corner(BTN_R2, icShoot, 1.65f, 1.95f, 0.42f, margin, u);
-        corner(BTN_R1, icHandbrake, 2.85f, 1.95f, 0.42f, margin, u);
+        corner(BTN_R1, icHandbrake, 1.70f, 1.95f, 0.42f, margin, u);
         corner(BTN_CIRCLE, icShoot, 0.45f, 3.20f, 0.42f, margin, u);
         corner(BTN_L3, icHorn, 1.70f, 3.20f, 0.40f, margin, u);
         corner(BTN_L1, icRadio, 0.45f, 4.40f, 0.40f, margin, u);
@@ -667,6 +673,8 @@ public class TouchControlsView extends View {
         }
         placeCircle(BTN_L2, firstX, leftStick.center.y - u * 1.6f, u * 0.42f);
         b(BTN_L2).icon = icShoot;
+        placeCircle(BTN_R2, firstX + arrowR * 2.4f, leftStick.center.y - u * 1.6f, u * 0.42f);
+        b(BTN_R2).icon = icShoot;
 
         top(BTN_SELECT, icCamera, 0.25f, margin, u);
         top(BTN_KEYBOARD, icKeyboard, 0.35f, margin, u);
@@ -773,6 +781,7 @@ public class TouchControlsView extends View {
         // Enter button only shows next to a vehicle (always in the layout editor).
         if (currentContext == CONTEXT_ON_FOOT) b(BTN_TRIANGLE).visible = editMode || nearVehicle;
         if (currentContext == CONTEXT_ON_FOOT) b(BTN_L1).visible = editMode || phoneRinging;
+        if (currentContext == 2 || currentContext == 4) b(BTN_CIRCLE).visible = editMode || !fireHidden;
         // In game the minimap opens the pause menu, so no menu button there.
         if (isPlaying()) b(BTN_START).visible = false;
         if (leftStick.visible) drawStick(canvas, leftStick);
@@ -1400,6 +1409,11 @@ public class TouchControlsView extends View {
         if (btn.id == BTN_KEYBOARD)
             return; // UI-only: handled in handleUp, never a gamepad button
         nativeSetButton(btn.id, pressed);
+        // Driving: the left/right buttons also pull the trigger.
+        if (currentContext == 2 && (btn.id == BTN_L2 || btn.id == BTN_R2)) {
+            Button other = b(btn.id == BTN_L2 ? BTN_R2 : BTN_L2);
+            nativeSetButton(BTN_CIRCLE, pressed || other.pointerId != -1 || b(BTN_CIRCLE).pointerId != -1);
+        }
     }
 
     private boolean within(Stick s, float x, float y) {

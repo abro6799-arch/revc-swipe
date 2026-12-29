@@ -224,6 +224,14 @@ enum LOADING_STATUS { LOADING_STATUS_NOT_LOADED = 0, LOADING_STATUS_LOADED, LOAD
 class cAudioManager
 {
 public:
+	// Android touch UI: the script plays "mobring" while the mobile is ringing.
+	bool IsMobileRinging() const
+	{
+		for (int i = 0; i < MISSION_AUDIO_SLOTS; i++)
+			if (m_nMissionAudioSampleIndex[i] == SFX_MISSION_MOBR1)
+				return true;
+		return false;
+	}
 	bool8 m_bIsInitialised;
 	bool8 m_bIsSurround; // used on PS2
 	bool8 m_bReduceReleasingPriority;

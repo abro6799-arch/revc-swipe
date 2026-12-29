@@ -226,7 +226,7 @@ CStreaming::Init2(void)
 #ifdef FIX_BUGS
 	// do what gta3 does
 	extern size_t _dwMemAvailPhys;
-	ms_memoryAvailable = (_dwMemAvailPhys - 10*MB)/2;
+	ms_memoryAvailable = 256*MB;
 	if(ms_memoryAvailable < 65*MB)
 		ms_memoryAvailable = 65*MB;
 	desiredNumVehiclesLoaded = (int32)((ms_memoryAvailable / MB - 65) / 3 + 12);

@@ -302,7 +302,7 @@ public class TouchControlsView extends View {
     // label, not on top of it (see onDraw). Loaded once here; buttons.icon
     // just points at whichever of these applies for the current context.
     private final Bitmap icRun, icJump, icShoot, icEnterVehicle, icExitVehicle,
-            icPhone, icAim, icCamera, icAccelerate, icBrake, icHandbrake, icRadio, icHorn, icKeyboard, icSteerLeft, icSteerRight;
+            icPhone, icAim, icCamera, icAccelerate, icBrake, icHandbrake, icRadio, icHorn, icKeyboard, icSteerLeft, icSteerRight, icPause, icCrouch, icLookBack, icJob;
 
     private Bitmap loadIcon(Context context, int resId) {
         return BitmapFactory.decodeResource(context.getResources(), resId);
@@ -328,6 +328,10 @@ public class TouchControlsView extends View {
         icHandbrake = loadIcon(context, R.drawable.ic_handbrake);
         icRadio = loadIcon(context, R.drawable.ic_radio);
         icHorn = loadIcon(context, R.drawable.ic_horn);
+        icPause = loadIcon(context, R.drawable.ic_pause);
+        icCrouch = loadIcon(context, R.drawable.ic_crouch);
+        icLookBack = loadIcon(context, R.drawable.ic_lookback);
+        icJob = loadIcon(context, R.drawable.ic_job);
 
         layoutPrefs = context.getSharedPreferences("touch_controls_layout", Context.MODE_PRIVATE);
         renderScalePercent = RENDER_SCALE_UI_ENABLED ? layoutPrefs.getInt(PREF_RENDER_SCALE, RENDER_SCALE_MAX) : RENDER_SCALE_MAX;
@@ -527,168 +531,72 @@ public class TouchControlsView extends View {
         b(BTN_TRIANGLE).label = "BACK";
     }
 
-    private void layoutOnFoot(float margin, float baseRadius) {
-        leftStick.visible = true;
-        rightStick.visible = false; // swipe-to-look: whole screen, nothing to draw
-
-        b(BTN_CROSS).label = "RUN";
-        b(BTN_CROSS).icon = icRun;
-        b(BTN_SQUARE).label = "JUMP";
-        b(BTN_SQUARE).icon = icJump;
-        b(BTN_CIRCLE).label = "FIRE";
-        b(BTN_CIRCLE).icon = icShoot;
-        b(BTN_TRIANGLE).label = "ENTER";
-        b(BTN_TRIANGLE).icon = icEnterVehicle;
-
-        // One column down the right edge, under the weapon icon.
-        float btnR = baseRadius * 0.36f;
-        float colX = areaRight - margin - btnR;
-        float botY = areaBottom - margin - btnR;
-        float step = btnR * 2.35f;
-        placeCircle(BTN_CROSS, colX, botY, btnR);
-        placeCircle(BTN_CIRCLE, colX, botY - step, btnR * 1.15f);
-        placeCircle(BTN_R1, colX, botY - step * 2f, btnR);
-        placeCircle(BTN_TRIANGLE, colX, botY - step * 3f, btnR);
-        placeCircle(BTN_SQUARE, colX - step, botY, btnR);
-
-        float shR = baseRadius * 0.3f;
-        float rowY = leftStick.center.y - baseRadius * 2.05f;
-        float topY = areaTop + margin + shR;
-        placeCircle(BTN_L1, areaLeft + (areaRight - areaLeft) * 0.44f, topY, shR);
-        b(BTN_L1).label = "PHONE";
-        b(BTN_L1).icon = icPhone;
-        b(BTN_R1).label = "AIM";
-        b(BTN_R1).icon = icAim;
-
-        // Weapon switching (L2/R2) is on the HUD weapon icon, see handleDown.
-        placeCircle(BTN_L3, leftStick.center.x, leftStick.center.y - baseRadius - shR * 1.5f, shR);
-        b(BTN_L3).label = "CROUCH";
-
-        // D-Pad Left/Right, flanking L3 -- Long Night edition only. Its NPC
-        // dialogue prompts (e.g. talking to the SWAT character) read a
-        // keyboard-bound yes/no choice that the PS2 build auto-detects as
-        // D-Pad Left/Right (confirmed by a modder who works on Long
-        // Night's scripting) -- left = yes, right = no. Not a vanilla VC
-        // mechanic, so this stays out of the standard edition's layout.
-        // Arrows instead of "SÍ"/"NO" text so it reads the same regardless
-        // of the player's language.
-        if (BuildConfig.IS_LONG_NIGHT_EDITION) {
-            placeCircle(BTN_DPAD_LEFT, leftStick.center.x - shR * 2.6f, rowY - shR * 2.2f, shR);
-            placeCircle(BTN_DPAD_RIGHT, leftStick.center.x + shR * 2.6f, rowY - shR * 2.2f, shR);
-            b(BTN_DPAD_LEFT).label = "←";
-            b(BTN_DPAD_RIGHT).label = "→";
-        }
-
-        // Look behind (R3 -- CPad::GetLookBehindForPed() reads RightShock,
-        // the right stick click). BTN_R3 was never placed in ANY context at
-        // all -- not just missing here, genuinely unreachable by touch.
-        // Mods that read a raw pad button via IS_BUTTON_PRESSED/
-        // GET_PAD_STATE (button id 19 = RightShock, see
-        // CRunningScript::GetPadState) for their own custom prompts --
-        // e.g. a yes/no choice -- would be just as stuck.
-        placeCircle(BTN_R3, areaLeft + (areaRight - areaLeft) * 0.52f, topY, shR);
-        b(BTN_R3).label = "LOOK\nBEHIND";
-
-        // Select (camera view), top area but clear of the radar (top-left,
-        // see RADAR_LEFT/TOP/WIDTH/HEIGHT in Radar.h -- roughly the left 21%
-        // of the screen). Round, like every other icon button now, instead
-        // of a wide rect the round artwork would get squashed into.
-        float camR = baseRadius * 0.32f;
-        float camCx = Math.max(areaLeft + margin + camR, areaLeft + (areaRight - areaLeft) * 0.24f);
-        placeCircle(BTN_SELECT, camCx, areaTop + margin + camR, camR);
-        b(BTN_SELECT).label = "CAM";
-        b(BTN_SELECT).icon = icCamera;
-
-        // Cheat keyboard, right next to the camera button, same size.
-        placeCircle(BTN_KEYBOARD, camCx + camR * 2f + margin * 0.5f, areaTop + margin + camR, camR);
-        b(BTN_KEYBOARD).label = "KEY";
-        b(BTN_KEYBOARD).icon = icKeyboard;
-
-        // Start (pause), top-right corner.
-        float menuX = areaLeft + (areaRight - areaLeft) * 0.62f;
-        placeRect(BTN_START, menuX - baseRadius * 0.35f, areaTop + margin, menuX + baseRadius * 0.35f, areaTop + margin + baseRadius * 0.35f);
-        b(BTN_START).label = "≡";
+    // Position from the bottom-right corner, all in units of baseRadius.
+    private void corner(int id, Bitmap icon, float dx, float dy, float r, float margin, float unit) {
+        placeCircle(id, areaRight - margin - dx * unit, areaBottom - margin - dy * unit, r * unit);
+        b(id).icon = icon;
     }
 
-    private void layoutVehicle(float margin, float baseRadius, boolean helicopter) {
-        // Steering: arrows in cars, but a helicopter needs both axes (pitch and
-        // roll), so it always gets the analog stick.
+    // Top row: x is a fraction of the screen width.
+    private void top(int id, Bitmap icon, float x, float margin, float unit) {
+        float r = unit * 0.33f;
+        placeCircle(id, areaLeft + (areaRight - areaLeft) * x, areaTop + margin + r, r);
+        b(id).icon = icon;
+    }
+
+    private void layoutOnFoot(float margin, float u) {
+        leftStick.visible = true;
+        rightStick.visible = false; // swipe anywhere to look
+
+        corner(BTN_CROSS, icRun, 0.45f, 0.45f, 0.45f, margin, u);
+        corner(BTN_CIRCLE, icShoot, 0.45f, 1.75f, 0.50f, margin, u);
+        corner(BTN_SQUARE, icJump, 1.75f, 0.45f, 0.42f, margin, u);
+        corner(BTN_R1, icAim, 1.80f, 1.70f, 0.42f, margin, u);
+        corner(BTN_TRIANGLE, icEnterVehicle, 0.45f, 3.05f, 0.42f, margin, u);
+
+        placeCircle(BTN_L3, leftStick.center.x, leftStick.center.y - u * 1.65f, u * 0.36f);
+        b(BTN_L3).icon = icCrouch;
+
+        top(BTN_SELECT, icCamera, 0.25f, margin, u);
+        top(BTN_KEYBOARD, icKeyboard, 0.35f, margin, u);
+        top(BTN_L1, icPhone, 0.45f, margin, u);
+        top(BTN_R3, icLookBack, 0.55f, margin, u);
+        top(BTN_START, icPause, 0.65f, margin, u);
+
+        if (BuildConfig.IS_LONG_NIGHT_EDITION) {
+            top(BTN_DPAD_LEFT, null, 0.30f, margin + u, u);
+            top(BTN_DPAD_RIGHT, null, 0.40f, margin + u, u);
+        }
+    }
+
+    private void layoutVehicle(float margin, float u, boolean helicopter) {
         leftStick.visible = helicopter || !VEHICLE_STEER_ARROWS;
-        rightStick.visible = false; // camera = swipe anywhere on screen
+        rightStick.visible = false;
 
-        // Big gas/brake pedals along the bottom edge, GAS in the right corner
-        // and FRENO right beside it, large enough to hit reliably without
-        // looking (steering arrows are in the opposite corner).
-        float pedalW = baseRadius * 0.9f;
-        float pedalH = baseRadius * 1.0f;
-        float pedalGap = margin * 0.35f;
-        float gasRight = areaRight - margin;
-        float gasLeft = gasRight - pedalW;
-        placeRect(BTN_CROSS, gasLeft, areaBottom - margin - pedalH, gasRight, areaBottom - margin);
-        placeRect(BTN_SQUARE, gasLeft - pedalGap - pedalW, areaBottom - margin - pedalH, gasLeft - pedalGap, areaBottom - margin);
-        b(BTN_CROSS).label = "GAS";
-        b(BTN_CROSS).icon = icAccelerate;
-        b(BTN_SQUARE).label = "BRAKE";
-        b(BTN_SQUARE).icon = icBrake;
+        corner(BTN_CROSS, icAccelerate, 0.55f, 0.55f, 0.55f, margin, u);
+        corner(BTN_SQUARE, icBrake, 1.95f, 0.55f, 0.55f, margin, u);
+        corner(BTN_TRIANGLE, icExitVehicle, 0.45f, 1.95f, 0.42f, margin, u);
+        corner(BTN_R2, icShoot, 1.65f, 1.95f, 0.42f, margin, u);
+        corner(BTN_R1, icHandbrake, 2.85f, 1.95f, 0.42f, margin, u);
+        corner(BTN_CIRCLE, icShoot, 0.45f, 3.20f, 0.42f, margin, u);
+        corner(BTN_L3, icHorn, 1.70f, 3.20f, 0.40f, margin, u);
+        corner(BTN_L1, icRadio, 0.45f, 4.40f, 0.40f, margin, u);
 
-        float btnR = baseRadius * 0.34f;
-        float aboveY = areaBottom - margin - pedalH - btnR * 1.4f;
-        float colX = areaRight - margin - btnR;
-        placeCircle(BTN_R2, colX, aboveY, btnR);
-        placeCircle(BTN_TRIANGLE, colX - btnR * 2.4f, aboveY, btnR);
-        placeCircle(BTN_R1, colX - btnR * 4.8f, aboveY, btnR);
-        placeCircle(BTN_CIRCLE, colX, aboveY - btnR * 2.4f, btnR);
-        placeCircle(BTN_L1, colX, aboveY - btnR * 4.8f, btnR);
-        placeCircle(BTN_L3, colX - btnR * 2.4f, aboveY - btnR * 4.8f, btnR);
-        b(BTN_TRIANGLE).label = "EXIT";
-        b(BTN_TRIANGLE).icon = icExitVehicle;
-        b(BTN_CIRCLE).label = "FIRE";
-        b(BTN_CIRCLE).icon = icShoot;
-        b(BTN_L1).label = "RADIO";
-        b(BTN_L1).icon = icRadio;
-        b(BTN_R1).label = "HAND\nBRAKE";
-        b(BTN_R1).icon = icHandbrake;
-        b(BTN_L3).label = "HORN";
-        b(BTN_L3).icon = icHorn;
-
-        float shR = baseRadius * 0.3f;
-        placeCircle(BTN_L2, leftStick.center.x, leftStick.center.y - baseRadius * 1.25f, btnR);
-        b(BTN_L2).label = "FIRE\nLEFT";
-        b(BTN_R2).label = "FIRE\nRIGHT";
-
-        placeCircle(BTN_R3, areaLeft + (areaRight - areaLeft) * 0.48f, areaTop + margin + shR, shR);
-        b(BTN_R3).label = "EXTRA\nMISSION";
-
-        float camR = baseRadius * 0.32f;
-        float camCx = Math.max(areaLeft + margin + camR, areaLeft + (areaRight - areaLeft) * 0.24f);
-        placeCircle(BTN_SELECT, camCx, areaTop + margin + camR, camR);
-        b(BTN_SELECT).label = "CAM";
-        b(BTN_SELECT).icon = icCamera;
-
-        placeCircle(BTN_KEYBOARD, camCx + camR * 2f + margin * 0.5f, areaTop + margin + camR, camR);
-        b(BTN_KEYBOARD).label = "KEY";
-        b(BTN_KEYBOARD).icon = icKeyboard;
-
-        // Steering arrows where the stick used to be (the stick stays as an
-        // invisible layout anchor, like the right stick, so every other
-        // button keeps its position).
+        float arrowR = u * 0.62f;
+        float firstX = areaLeft + margin * 0.6f + arrowR;
         if (VEHICLE_STEER_ARROWS && !helicopter) {
-            float arrowR = baseRadius * 0.62f;
-            float arrowOff = arrowR * 1.15f;
-            placeCircle(BTN_STEER_LEFT, leftStick.center.x - arrowOff, leftStick.center.y, arrowR);
-            placeCircle(BTN_STEER_RIGHT, leftStick.center.x + arrowOff, leftStick.center.y, arrowR);
-            b(BTN_STEER_LEFT).label = "LEFT";
+            placeCircle(BTN_STEER_LEFT, firstX, leftStick.center.y, arrowR);
             b(BTN_STEER_LEFT).icon = icSteerLeft;
-            b(BTN_STEER_RIGHT).label = "RIGHT";
+            placeCircle(BTN_STEER_RIGHT, firstX + arrowR * 2.4f, leftStick.center.y, arrowR);
             b(BTN_STEER_RIGHT).icon = icSteerRight;
         }
+        placeCircle(BTN_L2, firstX, leftStick.center.y - u * 1.6f, u * 0.42f);
+        b(BTN_L2).icon = icShoot;
 
-        // Start (pause) -- was never placed in this context at all, so there
-        // was simply no way to pause while driving. Same top-right spot as
-        // on foot.
-        float menuX = areaLeft + (areaRight - areaLeft) * 0.62f;
-        placeRect(BTN_START, menuX - baseRadius * 0.35f, areaTop + margin, menuX + baseRadius * 0.35f, areaTop + margin + baseRadius * 0.35f);
-        b(BTN_START).label = "≡";
+        top(BTN_SELECT, icCamera, 0.25f, margin, u);
+        top(BTN_KEYBOARD, icKeyboard, 0.35f, margin, u);
+        top(BTN_R3, icJob, 0.55f, margin, u);
+        top(BTN_START, icPause, 0.65f, margin, u);
     }
 
     private void placeCircle(int id, float cx, float cy, float radius) {
@@ -889,11 +797,6 @@ public class TouchControlsView extends View {
         iconDstRect.set(cx - size / 2f, cy - size / 2f, cx + size / 2f, cy + size / 2f);
         iconSrcRect.set(0, 0, btn.icon.getWidth(), btn.icon.getHeight());
         canvas.drawBitmap(btn.icon, iconSrcRect, iconDstRect, iconPaint);
-        Paint ring = new Paint(Paint.ANTI_ALIAS_FLAG);
-        ring.setStyle(Paint.Style.STROKE);
-        ring.setStrokeWidth(height * 0.005f);
-        ring.setColor(0xCCFF6EC7);
-        canvas.drawOval(iconDstRect, ring);
 
         if (btn.pressed) {
             fillPaint.setAlpha(90);

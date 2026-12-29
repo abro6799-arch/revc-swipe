@@ -24,6 +24,30 @@
 #include "Bike.h"
 #include "Boat.h"
 #include <atomic>
+#include "Pools.h"
+#include "AudioManager.h"
+
+static std::atomic<bool> g_PhoneRinging(false);
+
+static std::atomic<bool> g_NearVehicle(false);
+
+// Game thread only: is there a usable vehicle within reach of the player?
+static void UpdateNearVehicle(void)
+{
+	bool found = false;
+	CVehiclePool *pool = CPools::GetVehiclePool();
+	if (pool != nil && FindPlayerPed() != nil) {
+		CVector me = FindPlayerCoors();
+		for (int i = pool->GetSize() - 1; i >= 0 && !found; i--) {
+			CVehicle *v = pool->GetSlot(i);
+			if (v == nil || v->GetStatus() == STATUS_WRECKED)
+				continue;
+			// bounding radius lets big things (planes, boats) count from further out
+			found = (v->GetPosition() - me).Magnitude() < v->GetBoundRadius() + 3.0f;
+		}
+	}
+	g_NearVehicle = found;
+}
 
 static std::atomic<int> g_SpawnModel(0);
 
@@ -70,6 +94,8 @@ static int g_CheatCount = 0;
 void TouchProcessCheatQueue(void)
 {
 	SpawnPickedVehicle();
+	UpdateNearVehicle();
+	g_PhoneRinging = AudioManager.IsMobileRinging();
 	char pending[64];
 	int count;
 	{
@@ -179,6 +205,16 @@ JAVA_WRAPPER Java_com_revc_game_TouchControlsView_nativeCheatChar(JNIEnv *env, j
 	std::lock_guard<std::mutex> lock(g_CheatMutex);
 	if (g_CheatCount < (int)sizeof(g_CheatQueue))
 		g_CheatQueue[g_CheatCount++] = (char)c;
+}
+
+extern "C" JNIEXPORT jboolean JNICALL Java_com_revc_game_TouchControlsView_nativeIsPhoneRinging(JNIEnv *env, jobject obj)
+{
+	return g_PhoneRinging ? JNI_TRUE : JNI_FALSE;
+}
+
+extern "C" JNIEXPORT jboolean JNICALL Java_com_revc_game_TouchControlsView_nativeIsNearVehicle(JNIEnv *env, jobject obj)
+{
+	return g_NearVehicle ? JNI_TRUE : JNI_FALSE;
 }
 
 JAVA_WRAPPER Java_com_revc_game_TouchControlsView_nativeSpawnVehicle(JNIEnv *env, jobject obj, jint model)

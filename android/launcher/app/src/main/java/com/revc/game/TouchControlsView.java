@@ -57,6 +57,50 @@ public class TouchControlsView extends View {
     private static native void nativeSetStick(int stick, float x, float y);
     private static native void nativeSetButton(int button, boolean pressed);
     private static native void nativeAddLook(float dx, float dy);
+    private static native void nativeSpawnVehicle(int model);
+
+    // In model-number order, starting at 130 (MI_LANDSTAL).
+    private static final String[] VEHICLES = "LANDSTAL,IDAHO,STINGER,LINERUN,PEREN,SENTINEL,RIO,FIRETRUCK,TRASH,STRETCH,MANANA,INFERNUS,VOODOO,PONY,MULE,CHEETAH,AMBULAN,FBICAR,MOONBEAM,ESPERANT,TAXI,WASHING,BOBCAT,MRWHOOP,BFINJECT,HUNTER,POLICE,ENFORCER,SECURICA,BANSHEE,PREDATOR,BUS,RHINO,BARRACKS,CUBAN,CHOPPER,ANGEL,COACH,CABBIE,STALLION,RUMPO,RCBANDIT,ROMERO,PACKER,SENTXS,ADMIRAL,SQUALO,SEASPAR,PIZZABOY,GANGBUR,AIRTRAIN,DEADDODO,SPEEDER,REEFER,TROPIC,FLATBED,YANKEE,CADDY,ZEBRA,TOPFUN,SKIMMER,PCJ600,FAGGIO,FREEWAY,RCBARON,RCRAIDER,GLENDALE,OCEANIC,SANCHEZ,SPARROW,PATRIOT,LOVEFIST,COASTG,DINGHY,HERMES,SABRE,SABRETUR,PHEONIX,WALTON,REGINA,COMET,DELUXO,BURRITO,SPAND,MARQUIS,BAGGAGE,KAUFMAN,MAVERICK,VCNMAV,RANCHER,FBIRANCH,VIRGO,GREENWOO,JETMAX,HOTRING,SANDKING,BLISTAC,POLMAV,BOXVILLE,BENSON,MESA,RCGOBLIN,HOTRINA,HOTRINB,BLOODRA,BLOODRB,VICECHEE".split(",");
+
+    private static final String[][] CHEATS = {
+        {"Weapons 1", "THUGSTOOLS"}, {"Weapons 2", "PROFESSIONALTOOLS"}, {"Weapons 3", "NUTTERTOOLS"},
+        {"Full health", "ASPIRINE"}, {"Armour", "PRECIOUSPROTECTION"},
+        {"Clear wanted level", "LEAVEMEALONE"}, {"Raise wanted level", "YOUWONTTAKEMEALIVE"},
+        {"Sunny", "ALOVELYDAY"}, {"Rain", "CATSANDDOGS"}, {"Fog", "CANTSEEATHING"},
+        {"Fast game", "ONSPEED"}, {"Slow motion", "BOOOOOORING"},
+        {"Flying cars", "COMEFLYWITHME"}, {"Cars drive on water", "SEAWAYS"}, {"Blow up cars", "BIGBANG"},
+    };
+
+    private void showList(String title, String[] items, android.content.DialogInterface.OnClickListener pick) {
+        new AlertDialog.Builder(getContext()).setTitle(title).setItems(items, pick)
+                .setNegativeButton("CLOSE", null).show();
+    }
+
+    private void showCheatMenu() {
+        showList("Menu", new String[]{"Spawn vehicle", "Cheats", "Type a code"}, (d, which) -> {
+            if (which == 0) {
+                java.util.List<String> names = new java.util.ArrayList<>();
+                final java.util.List<Integer> models = new java.util.ArrayList<>();
+                for (int i = 0; i < VEHICLES.length; i++) {
+                    String v = VEHICLES[i];
+                    if (v.startsWith("RC") || v.equals("AIRTRAIN") || v.equals("DEADDODO")) continue;
+                    names.add(v);
+                    models.add(130 + i);
+                }
+                showList("Spawn vehicle", names.toArray(new String[0]),
+                        (d2, n) -> nativeSpawnVehicle(models.get(n)));
+            } else if (which == 1) {
+                String[] labels = new String[CHEATS.length];
+                for (int i = 0; i < CHEATS.length; i++) labels[i] = CHEATS[i][0];
+                showList("Cheats", labels, (d2, n) -> {
+                    for (char ch : CHEATS[n][1].toCharArray()) nativeCheatChar(ch);
+                });
+            } else {
+                showCheatDialog();
+            }
+        });
+    }
+
     private static native void nativeCheatChar(int c);
     private static native void nativeSetMenuMouse(float x, float y, boolean down);
     private static native void nativeSkipCutscene();
@@ -1140,7 +1184,7 @@ public class TouchControlsView extends View {
             nativeSetMenuMouse(0f, 0f, false);
         }
         if (openCheatBox)
-            showCheatDialog();
+            showCheatMenu();
     }
 
     private AlertDialog cheatDialog;

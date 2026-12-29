@@ -83,7 +83,7 @@ public class TouchControlsView extends View {
                 final java.util.List<Integer> models = new java.util.ArrayList<>();
                 for (int i = 0; i < VEHICLES.length; i++) {
                     String v = VEHICLES[i];
-                    if (v.startsWith("RC") || v.equals("AIRTRAIN") || v.equals("DEADDODO")) continue;
+                    if (v.startsWith("RC") || v.equals("AIRTRAIN") || v.equals("DEADDODO") || v.equals("CHOPPER")) continue;
                     names.add(v);
                     models.add(130 + i);
                 }
@@ -543,6 +543,8 @@ public class TouchControlsView extends View {
     }
 
     /** Frontend menus are D-Pad + confirm/cancel + Start driven -- no mouse, no sticks. */
+    private Bitmap[] menuArt;
+
     private void layoutMenu(float margin, float baseRadius) {
         leftStick.visible = false;
         rightStick.visible = false;
@@ -573,6 +575,15 @@ public class TouchControlsView extends View {
 
         b(BTN_CROSS).label = "OK";
         b(BTN_TRIANGLE).label = "BACK";
+        placeCircle(BTN_START, midX, areaTop + margin + baseRadius * 0.35f, baseRadius * 0.4f);
+        int[] ids = {BTN_DPAD_UP, BTN_DPAD_DOWN, BTN_DPAD_LEFT, BTN_DPAD_RIGHT, BTN_CROSS, BTN_TRIANGLE, BTN_START};
+        int[] art = {R.drawable.ic_menu_up, R.drawable.ic_menu_down, R.drawable.ic_menu_left,
+                R.drawable.ic_menu_right, R.drawable.ic_menu_ok, R.drawable.ic_lookback, R.drawable.ic_menu_start};
+        if (menuArt == null) {
+            menuArt = new Bitmap[art.length];
+            for (int i = 0; i < art.length; i++) menuArt[i] = loadIcon(getContext(), art[i]);
+        }
+        for (int i = 0; i < ids.length; i++) b(ids[i]).icon = menuArt[i];
     }
 
     // Position from the bottom-right corner, all in units of baseRadius.

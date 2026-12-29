@@ -672,9 +672,9 @@ public class TouchControlsView extends View {
             b(BTN_STEER_RIGHT).icon = icSteerRight;
         }
         placeCircle(BTN_L2, firstX, leftStick.center.y - u * 1.6f, u * 0.42f);
-        b(BTN_L2).icon = icShoot;
+        b(BTN_L2).icon = loadIcon(getContext(), R.drawable.ic_fire_left);
         placeCircle(BTN_R2, firstX + arrowR * 2.4f, leftStick.center.y - u * 1.6f, u * 0.42f);
-        b(BTN_R2).icon = icShoot;
+        b(BTN_R2).icon = loadIcon(getContext(), R.drawable.ic_fire_right);
 
         top(BTN_SELECT, icCamera, 0.25f, margin, u);
         top(BTN_KEYBOARD, icKeyboard, 0.35f, margin, u);

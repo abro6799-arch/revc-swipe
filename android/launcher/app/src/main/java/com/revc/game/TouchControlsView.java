@@ -64,6 +64,10 @@ public class TouchControlsView extends View {
     private boolean phoneRinging;
     private static native boolean nativeIsFireHidden();
     private boolean fireHidden;
+    private static native int nativeWeaponKind();
+    private int weaponKind;
+    private Bitmap[] weaponArt;
+    private long lastSprintTap, lastKnobTap;
 
     // In model-number order, starting at 130 (MI_LANDSTAL).
     private static final String[] VEHICLES = "LANDSTAL,IDAHO,STINGER,LINERUN,PEREN,SENTINEL,RIO,FIRETRUCK,TRASH,STRETCH,MANANA,INFERNUS,VOODOO,PONY,MULE,CHEETAH,AMBULAN,FBICAR,MOONBEAM,ESPERANT,TAXI,WASHING,BOBCAT,MRWHOOP,BFINJECT,HUNTER,POLICE,ENFORCER,SECURICA,BANSHEE,PREDATOR,BUS,RHINO,BARRACKS,CUBAN,CHOPPER,ANGEL,COACH,CABBIE,STALLION,RUMPO,RCBANDIT,ROMERO,PACKER,SENTXS,ADMIRAL,SQUALO,SEASPAR,PIZZABOY,GANGBUR,AIRTRAIN,DEADDODO,SPEEDER,REEFER,TROPIC,FLATBED,YANKEE,CADDY,ZEBRA,TOPFUN,SKIMMER,PCJ600,FAGGIO,FREEWAY,RCBARON,RCRAIDER,GLENDALE,OCEANIC,SANCHEZ,SPARROW,PATRIOT,LOVEFIST,COASTG,DINGHY,HERMES,SABRE,SABRETUR,PHEONIX,WALTON,REGINA,COMET,DELUXO,BURRITO,SPAND,MARQUIS,BAGGAGE,KAUFMAN,MAVERICK,VCNMAV,RANCHER,FBIRANCH,VIRGO,GREENWOO,JETMAX,HOTRING,SANDKING,BLISTAC,POLMAV,BOXVILLE,BENSON,MESA,RCGOBLIN,HOTRINA,HOTRINB,BLOODRA,BLOODRB,VICECHEE".split(",");
@@ -320,6 +324,11 @@ public class TouchControlsView extends View {
                 boolean hide = nativeIsFireHidden();
                 if (hide != fireHidden) {
                     fireHidden = hide;
+                    invalidate();
+                }
+                int kind = nativeWeaponKind();
+                if (kind != weaponKind) {
+                    weaponKind = kind;
                     invalidate();
                 }
                 boolean near = nativeIsNearVehicle();
@@ -782,6 +791,16 @@ public class TouchControlsView extends View {
         if (currentContext == CONTEXT_ON_FOOT) b(BTN_TRIANGLE).visible = editMode || nearVehicle;
         if (currentContext == CONTEXT_ON_FOOT) b(BTN_L1).visible = editMode || phoneRinging;
         if (currentContext == 2 || currentContext == 4) b(BTN_CIRCLE).visible = editMode || !fireHidden;
+        if (currentContext == CONTEXT_ON_FOOT) {
+            // Jump and crouch are double taps now (sprint button, joystick knob).
+            b(BTN_SQUARE).visible = false;
+            b(BTN_L3).visible = false;
+            b(BTN_R1).visible = editMode || weaponKind == 2;
+            if (weaponArt == null) weaponArt = new Bitmap[]{
+                    loadIcon(getContext(), R.drawable.ic_w_punch), loadIcon(getContext(), R.drawable.ic_w_throw),
+                    loadIcon(getContext(), R.drawable.ic_shoot), loadIcon(getContext(), R.drawable.ic_w_detonator)};
+            b(BTN_CIRCLE).icon = weaponArt[weaponKind];
+        }
         // In game the minimap opens the pause menu, so no menu button there.
         if (isPlaying()) b(BTN_START).visible = false;
         if (leftStick.visible) drawStick(canvas, leftStick);
@@ -1050,6 +1069,15 @@ public class TouchControlsView extends View {
     }
 
     private void handleDown(int pointerId, float x, float y) {
+        // Double tap the joystick knob to crouch or stand up.
+        if (!editMode && currentContext == CONTEXT_ON_FOOT
+                && Math.hypot(x - leftStick.center.x, y - leftStick.center.y) < leftStick.knobRadius * 1.3f) {
+            long now = android.os.SystemClock.uptimeMillis();
+            if (now - lastKnobTap < 300) {
+                pulseButton(BTN_L3);
+                lastKnobTap = 0;
+            } else lastKnobTap = now;
+        }
         // Tap the minimap (top left, scales with screen height) for the pause menu.
         if (!editMode && isPlaying() && x > height * 0.05f && x < height * 0.28f
                 && y > height * 0.05f && y < height * 0.28f) {
@@ -1409,6 +1437,11 @@ public class TouchControlsView extends View {
         if (btn.id == BTN_KEYBOARD)
             return; // UI-only: handled in handleUp, never a gamepad button
         nativeSetButton(btn.id, pressed);
+        if (pressed && !editMode && currentContext == CONTEXT_ON_FOOT && btn.id == BTN_CROSS) {
+            long now = android.os.SystemClock.uptimeMillis();
+            if (now - lastSprintTap < 350) pulseButton(BTN_SQUARE); // jump
+            lastSprintTap = now;
+        }
         // Driving: the left/right buttons also pull the trigger.
         if (currentContext == 2 && (btn.id == BTN_L2 || btn.id == BTN_R2)) {
             Button other = b(btn.id == BTN_L2 ? BTN_R2 : BTN_L2);

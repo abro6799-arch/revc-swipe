@@ -540,37 +540,28 @@ public class TouchControlsView extends View {
         b(BTN_TRIANGLE).label = "ENTER";
         b(BTN_TRIANGLE).icon = icEnterVehicle;
 
-        // Face buttons, diamond above the right stick.
-        float faceCx = rightStick.center.x;
-        float faceCy = rightStick.center.y - baseRadius * 2.0f;
-        float btnR = baseRadius * 0.34f;
-        float spread = btnR * 1.7f;
-        placeCircle(BTN_TRIANGLE, faceCx, faceCy - spread, btnR);
-        placeCircle(BTN_CROSS, faceCx, faceCy + spread, btnR);
-        placeCircle(BTN_SQUARE, faceCx - spread, faceCy, btnR);
-        placeCircle(BTN_CIRCLE, faceCx + spread, faceCy, btnR);
+        // One column down the right edge, under the weapon icon.
+        float btnR = baseRadius * 0.36f;
+        float colX = areaRight - margin - btnR;
+        float botY = areaBottom - margin - btnR;
+        float step = btnR * 2.35f;
+        placeCircle(BTN_CROSS, colX, botY, btnR);
+        placeCircle(BTN_CIRCLE, colX, botY - step, btnR * 1.15f);
+        placeCircle(BTN_R1, colX, botY - step * 2f, btnR);
+        placeCircle(BTN_TRIANGLE, colX, botY - step * 3f, btnR);
+        placeCircle(BTN_SQUARE, colX - step, botY, btnR);
 
-        // L1/L2/R1/R2, in a row above the left stick. Centers need to be at
-        // least 2*shR apart or the circles themselves overlap -- give them a
-        // clear gap on top of that.
         float shR = baseRadius * 0.3f;
-        float shGap = shR * 2.5f;
         float rowY = leftStick.center.y - baseRadius * 2.05f;
-        placeCircle(BTN_L2, leftStick.center.x - shGap * 1.5f, rowY, shR);
-        placeCircle(BTN_L1, leftStick.center.x - shGap * 0.5f, rowY, shR);
-        placeCircle(BTN_R1, leftStick.center.x + shGap * 0.5f, rowY, shR);
-        placeCircle(BTN_R2, leftStick.center.x + shGap * 1.5f, rowY, shR);
-
+        float topY = areaTop + margin + shR;
+        placeCircle(BTN_L1, areaLeft + (areaRight - areaLeft) * 0.44f, topY, shR);
         b(BTN_L1).label = "PHONE";
         b(BTN_L1).icon = icPhone;
         b(BTN_R1).label = "AIM";
         b(BTN_R1).icon = icAim;
 
-        // Duck (L3 -- CPad::DuckJustDown() reads LeftShock, the left stick
-        // click). Was never placed on foot at all, so there was no way to
-        // agacharse. Same spot layoutVehicle() already uses for L3/horn:
-        // centered above the L1/L2/R1/R2 row.
-        placeCircle(BTN_L3, leftStick.center.x, rowY - shR * 2.2f, shR);
+        // Weapon switching (L2/R2) is on the HUD weapon icon, see handleDown.
+        placeCircle(BTN_L3, leftStick.center.x, leftStick.center.y - baseRadius - shR * 1.5f, shR);
         b(BTN_L3).label = "CROUCH";
 
         // D-Pad Left/Right, flanking L3 -- Long Night edition only. Its NPC
@@ -595,7 +586,7 @@ public class TouchControlsView extends View {
         // GET_PAD_STATE (button id 19 = RightShock, see
         // CRunningScript::GetPadState) for their own custom prompts --
         // e.g. a yes/no choice -- would be just as stuck.
-        placeCircle(BTN_R3, faceCx, faceCy - spread - btnR * 1.9f, shR);
+        placeCircle(BTN_R3, areaLeft + (areaRight - areaLeft) * 0.52f, topY, shR);
         b(BTN_R3).label = "LOOK\nBEHIND";
 
         // Select (camera view), top area but clear of the radar (top-left,
@@ -614,7 +605,8 @@ public class TouchControlsView extends View {
         b(BTN_KEYBOARD).icon = icKeyboard;
 
         // Start (pause), top-right corner.
-        placeRect(BTN_START, areaRight - margin - baseRadius * 0.7f, areaTop + margin, areaRight - margin, areaTop + margin + baseRadius * 0.35f);
+        float menuX = areaLeft + (areaRight - areaLeft) * 0.62f;
+        placeRect(BTN_START, menuX - baseRadius * 0.35f, areaTop + margin, menuX + baseRadius * 0.35f, areaTop + margin + baseRadius * 0.35f);
         b(BTN_START).label = "≡";
     }
 
@@ -639,48 +631,32 @@ public class TouchControlsView extends View {
         b(BTN_SQUARE).label = "BRAKE";
         b(BTN_SQUARE).icon = icBrake;
 
-        float btnR = baseRadius * 0.32f;
-        float faceCx = rightStick.center.x;
-        float faceCy = rightStick.center.y - baseRadius * 2.1f;
-        placeCircle(BTN_TRIANGLE, faceCx, faceCy - btnR * 1.6f, btnR);
-        placeCircle(BTN_CIRCLE, faceCx, faceCy + btnR * 1.6f, btnR);
+        float btnR = baseRadius * 0.34f;
+        float aboveY = areaBottom - margin - pedalH - btnR * 1.4f;
+        float colX = areaRight - margin - btnR;
+        placeCircle(BTN_R2, colX, aboveY, btnR);
+        placeCircle(BTN_TRIANGLE, colX - btnR * 2.4f, aboveY, btnR);
+        placeCircle(BTN_R1, colX - btnR * 4.8f, aboveY, btnR);
+        placeCircle(BTN_CIRCLE, colX, aboveY - btnR * 2.4f, btnR);
+        placeCircle(BTN_L1, colX, aboveY - btnR * 4.8f, btnR);
+        placeCircle(BTN_L3, colX - btnR * 2.4f, aboveY - btnR * 4.8f, btnR);
         b(BTN_TRIANGLE).label = "EXIT";
         b(BTN_TRIANGLE).icon = icExitVehicle;
         b(BTN_CIRCLE).label = "FIRE";
         b(BTN_CIRCLE).icon = icShoot;
-
-        float shR = baseRadius * 0.3f;
-        float rowY = leftStick.center.y - baseRadius * 1.9f;
-        placeCircle(BTN_L1, leftStick.center.x - shR * 1.2f, rowY, shR);
-        placeCircle(BTN_R1, leftStick.center.x + shR * 1.2f, rowY, shR);
         b(BTN_L1).label = "RADIO";
         b(BTN_L1).icon = icRadio;
         b(BTN_R1).label = "HAND\nBRAKE";
         b(BTN_R1).icon = icHandbrake;
-
-        // Drive-by (L2/R2 -- CPad::GetLookLeft()/GetLookRight(), read
-        // straight off LeftShoulder2/RightShoulder2). These were never
-        // placed in the vehicle context at all, so there was no way to
-        // shoot out either side while driving. Flanking L1/R1, same
-        // shGap-style spacing layoutOnFoot() uses for its L1/L2/R1/R2 row.
-        float shGap = shR * 2.5f;
-        placeCircle(BTN_L2, leftStick.center.x - shGap * 1.5f, rowY, shR);
-        placeCircle(BTN_R2, leftStick.center.x + shGap * 1.5f, rowY, shR);
-        b(BTN_L2).label = "FIRE\nLEFT";
-        b(BTN_R2).label = "FIRE\nRIGHT";
-
-        placeCircle(BTN_L3, leftStick.center.x, rowY - shR * 2.2f, shR);
         b(BTN_L3).label = "HORN";
         b(BTN_L3).icon = icHorn;
 
-        // Sub-missions (R3 -- also CPad::GetLookBehindForPed()'s button on
-        // foot, but in a vehicle this same physical button is what
-        // CONTROLLER_BUTTONS binds to TOGGLE_SUBMISSIONS: entering a
-        // Police/Ambulance/Firetruck/Taxi and pressing R3 starts the
-        // Vigilante/Paramedic/Firefighter/Taxi Driver side missions
-        // (needed for 100%). Was only ever placed on foot, never here, so
-        // there was no way to start any of them by touch.
-        placeCircle(BTN_R3, faceCx, faceCy - btnR * 1.6f - shR * 2.2f, shR);
+        float shR = baseRadius * 0.3f;
+        placeCircle(BTN_L2, leftStick.center.x, leftStick.center.y - baseRadius * 1.25f, btnR);
+        b(BTN_L2).label = "FIRE\nLEFT";
+        b(BTN_R2).label = "FIRE\nRIGHT";
+
+        placeCircle(BTN_R3, areaLeft + (areaRight - areaLeft) * 0.48f, areaTop + margin + shR, shR);
         b(BTN_R3).label = "EXTRA\nMISSION";
 
         float camR = baseRadius * 0.32f;
@@ -710,7 +686,8 @@ public class TouchControlsView extends View {
         // Start (pause) -- was never placed in this context at all, so there
         // was simply no way to pause while driving. Same top-right spot as
         // on foot.
-        placeRect(BTN_START, areaRight - margin - baseRadius * 0.7f, areaTop + margin, areaRight - margin, areaTop + margin + baseRadius * 0.35f);
+        float menuX = areaLeft + (areaRight - areaLeft) * 0.62f;
+        placeRect(BTN_START, menuX - baseRadius * 0.35f, areaTop + margin, menuX + baseRadius * 0.35f, areaTop + margin + baseRadius * 0.35f);
         b(BTN_START).label = "≡";
     }
 
@@ -912,6 +889,11 @@ public class TouchControlsView extends View {
         iconDstRect.set(cx - size / 2f, cy - size / 2f, cx + size / 2f, cy + size / 2f);
         iconSrcRect.set(0, 0, btn.icon.getWidth(), btn.icon.getHeight());
         canvas.drawBitmap(btn.icon, iconSrcRect, iconDstRect, iconPaint);
+        Paint ring = new Paint(Paint.ANTI_ALIAS_FLAG);
+        ring.setStyle(Paint.Style.STROKE);
+        ring.setStrokeWidth(height * 0.005f);
+        ring.setColor(0xCCFF6EC7);
+        canvas.drawOval(iconDstRect, ring);
 
         if (btn.pressed) {
             fillPaint.setAlpha(90);
@@ -1020,6 +1002,14 @@ public class TouchControlsView extends View {
             case MotionEvent.ACTION_UP:
             case MotionEvent.ACTION_POINTER_UP:
             case MotionEvent.ACTION_CANCEL:
+                if (pointerId == weaponPointerId) {
+                    weaponPointerId = -1;
+                    if (action != MotionEvent.ACTION_CANCEL) {
+                        boolean back = event.getX(index) - weaponDownX < -height * 0.04f;
+                        pulseButton(back ? BTN_L2 : BTN_R2);
+                    }
+                    break;
+                }
                 handleUp(pointerId);
                 break;
         }
@@ -1043,7 +1033,27 @@ public class TouchControlsView extends View {
         }
     }
 
+    // HUD weapon icon (top right, scales with screen height): tap or swipe
+    // right = next weapon (R2), swipe left = previous (L2). On foot only.
+    private int weaponPointerId = -1;
+    private float weaponDownX;
+
+    private boolean onWeaponIcon(float x, float y) {
+        return x > width - height * 0.2f && x < width - height * 0.02f
+                && y > height * 0.04f && y < height * 0.2f;
+    }
+
+    private void pulseButton(final int id) {
+        nativeSetButton(id, true);
+        contextPoller.postDelayed(() -> nativeSetButton(id, false), 100);
+    }
+
     private void handleDown(int pointerId, float x, float y) {
+        if (!editMode && currentContext == CONTEXT_ON_FOOT && onWeaponIcon(x, y)) {
+            weaponPointerId = pointerId;
+            weaponDownX = x;
+            return;
+        }
         if (RENDER_SCALE_UI_ENABLED && renderScaleBadgeRect.contains(x, y)) {
             showRenderScalePanel = !showRenderScalePanel;
             layoutControls();

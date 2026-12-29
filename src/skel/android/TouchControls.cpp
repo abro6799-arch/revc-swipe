@@ -18,6 +18,43 @@
 #include "World.h"
 #include "CutsceneMgr.h"
 #include "General.h"
+#include "ModelInfo.h"
+#include "Streaming.h"
+#include "Automobile.h"
+#include "Bike.h"
+#include "Boat.h"
+#include <atomic>
+
+static std::atomic<int> g_SpawnModel(0);
+
+// Game thread only: spawn the vehicle picked in the cheat menu, ahead of the player.
+static void SpawnPickedVehicle(void)
+{
+	int model = g_SpawnModel.exchange(0);
+	if (model < MI_FIRST_VEHICLE || model > MI_LAST_VEHICLE || FindPlayerPed() == nil)
+		return;
+	CStreaming::RequestModel(model, STREAMFLAGS_DONT_REMOVE);
+	CStreaming::LoadAllRequestedModels(false);
+	if (CStreaming::ms_aInfoForModel[model].m_loadState != STREAMSTATE_LOADED)
+		return;
+	CVehicle *veh;
+	if (CModelInfo::IsBoatModel(model))
+		veh = new CBoat(model, RANDOM_VEHICLE);
+	else if (CModelInfo::IsBikeModel(model))
+		veh = new CBike(model, RANDOM_VEHICLE);
+	else
+		veh = new CAutomobile(model, RANDOM_VEHICLE);
+	CStreaming::SetModelIsDeletable(model);
+	CStreaming::SetModelTxdIsDeletable(model);
+	if (veh == nil)
+		return;
+	CVector pos = FindPlayerCoors() + FindPlayerPed()->GetForward() * 8.0f;
+	pos.z += 2.0f;
+	veh->SetPosition(pos);
+	veh->SetStatus(STATUS_ABANDONED);
+	veh->m_nDoorLock = CARLOCK_UNLOCKED;
+	CWorld::Add(veh);
+}
 
 TouchPadState g_TouchState = {};
 
@@ -32,6 +69,7 @@ static int g_CheatCount = 0;
 
 void TouchProcessCheatQueue(void)
 {
+	SpawnPickedVehicle();
 	char pending[64];
 	int count;
 	{
@@ -141,6 +179,11 @@ JAVA_WRAPPER Java_com_revc_game_TouchControlsView_nativeCheatChar(JNIEnv *env, j
 	std::lock_guard<std::mutex> lock(g_CheatMutex);
 	if (g_CheatCount < (int)sizeof(g_CheatQueue))
 		g_CheatQueue[g_CheatCount++] = (char)c;
+}
+
+JAVA_WRAPPER Java_com_revc_game_TouchControlsView_nativeSpawnVehicle(JNIEnv *env, jobject obj, jint model)
+{
+	g_SpawnModel = model;
 }
 
 JAVA_WRAPPER Java_com_revc_game_TouchControlsView_nativeSetMenuMouse(JNIEnv *env, jobject obj, jfloat x, jfloat y, jboolean down)

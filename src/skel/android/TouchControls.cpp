@@ -28,6 +28,7 @@
 #include "AudioManager.h"
 
 static std::atomic<bool> g_PhoneRinging(false);
+static std::atomic<bool> g_HideFire(false);
 
 static std::atomic<bool> g_NearVehicle(false);
 
@@ -95,6 +96,12 @@ void TouchProcessCheatQueue(void)
 {
 	SpawnPickedVehicle();
 	UpdateNearVehicle();
+	{
+		// No separate fire button in cars and helicopters, except the armed ones.
+		CVehicle *v = FindPlayerPed() ? FindPlayerVehicle() : nil;
+		g_HideFire = v != nil && v->IsCar() && v->GetModelIndex() != MI_HUNTER
+			&& v->GetModelIndex() != MI_RHINO && v->GetModelIndex() != MI_FIRETRUCK;
+	}
 	g_PhoneRinging = AudioManager.IsMobileRinging();
 	char pending[64];
 	int count;
@@ -210,6 +217,11 @@ JAVA_WRAPPER Java_com_revc_game_TouchControlsView_nativeCheatChar(JNIEnv *env, j
 extern "C" JNIEXPORT jboolean JNICALL Java_com_revc_game_TouchControlsView_nativeIsPhoneRinging(JNIEnv *env, jobject obj)
 {
 	return g_PhoneRinging ? JNI_TRUE : JNI_FALSE;
+}
+
+extern "C" JNIEXPORT jboolean JNICALL Java_com_revc_game_TouchControlsView_nativeIsFireHidden(JNIEnv *env, jobject obj)
+{
+	return g_HideFire ? JNI_TRUE : JNI_FALSE;
 }
 
 extern "C" JNIEXPORT jboolean JNICALL Java_com_revc_game_TouchControlsView_nativeIsNearVehicle(JNIEnv *env, jobject obj)

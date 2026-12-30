@@ -31,6 +31,24 @@ static std::atomic<bool> g_PhoneRinging(false);
 static std::atomic<bool> g_HideFire(false);
 // 0 melee, 1 thrown, 2 aimable gun or camera, 3 detonator
 static std::atomic<int> g_WeaponKind(0);
+#include "Script.h"
+#include "Text.h"
+static std::atomic<bool> g_InShop(false);
+
+// Game thread: shops draw the "Cost: $x" text every frame while you browse.
+static void UpdateInShop(void)
+{
+	wchar *cost = TheText.Get("G_COST");
+	bool found = false;
+	for (int i = 0; i < MAX_NUM_INTRO_TEXT_LINES && !found; i++) {
+		wchar *t = CTheScripts::IntroTextLines[i].m_Text;
+		int n = 0;
+		while (cost[n] && cost[n] != '$' && cost[n] != '~' && t[n] == cost[n])
+			n++;
+		found = n >= 3 && (cost[n] == '$' || cost[n] == '~');
+	}
+	g_InShop = found;
+}
 
 static std::atomic<bool> g_NearVehicle(false);
 
@@ -98,6 +116,7 @@ void TouchProcessCheatQueue(void)
 {
 	SpawnPickedVehicle();
 	UpdateNearVehicle();
+	UpdateInShop();
 	if (FindPlayerPed() != nil) {
 		int w = FindPlayerPed()->GetWeapon()->m_eWeaponType;
 		g_WeaponKind = w <= WEAPONTYPE_CHAINSAW ? 0 : w <= WEAPONTYPE_MOLOTOV ? 1
@@ -234,6 +253,11 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_revc_game_TouchControlsView_nativ
 extern "C" JNIEXPORT jint JNICALL Java_com_revc_game_TouchControlsView_nativeWeaponKind(JNIEnv *env, jobject obj)
 {
 	return g_WeaponKind;
+}
+
+extern "C" JNIEXPORT jboolean JNICALL Java_com_revc_game_TouchControlsView_nativeIsInShop(JNIEnv *env, jobject obj)
+{
+	return g_InShop ? JNI_TRUE : JNI_FALSE;
 }
 
 extern "C" JNIEXPORT jboolean JNICALL Java_com_revc_game_TouchControlsView_nativeIsNearVehicle(JNIEnv *env, jobject obj)

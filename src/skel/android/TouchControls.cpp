@@ -52,22 +52,39 @@ static void UpdateInShop(void)
 }
 
 static std::atomic<bool> g_NearVehicle(false);
+static std::atomic<int> g_VehicleKind(0);
+
+static int KindOfVehicle(CVehicle *v)
+{
+	int model = v->GetModelIndex();
+	if (model == MI_SKIMMER || model == MI_DEADDODO)
+		return 4;
+	return v->IsBike() ? 1 : v->IsBoat() ? 2 : v->IsRealHeli() ? 3 : 0;
+}
 
 // Game thread only: is there a usable vehicle within reach of the player?
 static void UpdateNearVehicle(void)
 {
 	bool found = false;
+	float best = 1000000.0f;
 	CVehiclePool *pool = CPools::GetVehiclePool();
 	if (pool != nil && FindPlayerPed() != nil) {
 		CVector me = FindPlayerCoors();
-		for (int i = pool->GetSize() - 1; i >= 0 && !found; i--) {
+		for (int i = pool->GetSize() - 1; i >= 0; i--) {
 			CVehicle *v = pool->GetSlot(i);
 			if (v == nil || v->GetStatus() == STATUS_WRECKED)
 				continue;
 			// bounding radius lets big things (planes, boats) count from further out
-			found = (v->GetPosition() - me).Magnitude() < v->GetBoundRadius() + 3.0f;
+			float dist = (v->GetPosition() - me).Magnitude();
+			if (dist < v->GetBoundRadius() + 3.0f && dist < best) {
+				best = dist;
+				found = true;
+				g_VehicleKind = KindOfVehicle(v);
+			}
 		}
 	}
+	if (FindPlayerPed() != nil && FindPlayerVehicle() != nil)
+		g_VehicleKind = KindOfVehicle(FindPlayerVehicle());
 	g_NearVehicle = found;
 }
 
@@ -259,6 +276,11 @@ extern "C" JNIEXPORT jint JNICALL Java_com_revc_game_TouchControlsView_nativeWea
 extern "C" JNIEXPORT jboolean JNICALL Java_com_revc_game_TouchControlsView_nativeIsInShop(JNIEnv *env, jobject obj)
 {
 	return g_InShop ? JNI_TRUE : JNI_FALSE;
+}
+
+extern "C" JNIEXPORT jint JNICALL Java_com_revc_game_TouchControlsView_nativeVehicleKind(JNIEnv *env, jobject obj)
+{
+	return g_VehicleKind;
 }
 
 extern "C" JNIEXPORT jboolean JNICALL Java_com_revc_game_TouchControlsView_nativeIsNearVehicle(JNIEnv *env, jobject obj)

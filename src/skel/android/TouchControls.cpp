@@ -42,6 +42,9 @@ static void UpdateInShop(void)
 	bool found = false;
 	for (int i = 0; i < MAX_NUM_INTRO_TEXT_LINES && !found; i++) {
 		wchar *t = CTheScripts::IntroTextLines[i].m_Text;
+		// The "replaces your weapon" version (HELP54) starts with a colour code.
+		while (t[0] == '~' && t[1] != 0 && t[2] == '~')
+			t += 3;
 		int n = 0;
 		while (cost[n] && cost[n] != '$' && cost[n] != '~' && t[n] == cost[n])
 			n++;

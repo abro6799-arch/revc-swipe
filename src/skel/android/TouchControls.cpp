@@ -53,6 +53,25 @@ static void UpdateInShop(void)
 
 static std::atomic<bool> g_NearVehicle(false);
 static std::atomic<int> g_VehicleKind(0);
+#include "Hud.h"
+static std::atomic<int> g_HintButtons(0);
+
+// Game thread: which touch buttons does the hint on screen mention?
+static void UpdateHintButtons(void)
+{
+	static const char *const words[] = { "SPRINT", "ENTER", "FIRE", "JUMP", "AIM", "GAS", "BRAKE", "DRIFT", "HORN", "JOB" };
+	int mask = 0;
+	if (CHud::m_HelpMessageState != 0)
+		for (int i = 0; i < HELP_MSG_LENGTH && CHud::m_HelpMessage[i]; i++)
+			for (int w = 0; w < ARRAY_SIZE(words); w++) {
+				int n = 0;
+				while (words[w][n] && i + n < HELP_MSG_LENGTH && CHud::m_HelpMessage[i + n] == (wchar)words[w][n])
+					n++;
+				if (words[w][n] == '\0')
+					mask |= 1 << w;
+			}
+	g_HintButtons = mask;
+}
 
 static int KindOfVehicle(CVehicle *v)
 {
@@ -134,6 +153,7 @@ void TouchProcessCheatQueue(void)
 {
 	SpawnPickedVehicle();
 	UpdateNearVehicle();
+	UpdateHintButtons();
 	UpdateInShop();
 	if (FindPlayerPed() != nil) {
 		int w = FindPlayerPed()->GetWeapon()->m_eWeaponType;
@@ -281,6 +301,11 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_revc_game_TouchControlsView_nativ
 extern "C" JNIEXPORT jint JNICALL Java_com_revc_game_TouchControlsView_nativeVehicleKind(JNIEnv *env, jobject obj)
 {
 	return g_VehicleKind;
+}
+
+extern "C" JNIEXPORT jint JNICALL Java_com_revc_game_TouchControlsView_nativeHintButtons(JNIEnv *env, jobject obj)
+{
+	return g_HintButtons;
 }
 
 extern "C" JNIEXPORT jboolean JNICALL Java_com_revc_game_TouchControlsView_nativeIsNearVehicle(JNIEnv *env, jobject obj)

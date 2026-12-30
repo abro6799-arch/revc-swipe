@@ -469,6 +469,23 @@ CMessages::InsertPlayerControlKeysInString(wchar *str)
 					if (WideStringCompare(&str[i], ControlsManager.m_aActionNames[cont], contSize)) {
 						done = true;
 						ControlsManager.GetWideStringOfCommandKeys(cont, keybuf, 256);
+#ifdef __ANDROID__
+						// Touch screen: name the on-screen button instead of a gamepad key.
+						{
+							static const char *const touch[][2] = { {"PED_SPRINT", "SPRINT"}, {"VEHICLE_ENTER_EXIT", "ENTER"}, {"PED_FIREWEAPON", "FIRE"}, {"PED_JUMPING", "JUMP"}, {"PED_LOCK_TARGET", "AIM"}, {"VEHICLE_ACCELERATE", "GAS"}, {"VEHICLE_BRAKE", "BRAKE"}, {"VEHICLE_HANDBRAKE", "DRIFT"}, {"VEHICLE_HORN", "HORN"}, {"TOGGLE_SUBMISSIONS", "JOB"} };
+							for (int t = 0; t < ARRAY_SIZE(touch); t++) {
+								int n = 0;
+								while (touch[t][0][n] && str[i + n] == (wchar)touch[t][0][n])
+									n++;
+								if (touch[t][0][n] == '\0' && str[i + n] == '~') {
+									int k = 0;
+									for (; touch[t][1][k]; k++)
+										keybuf[k] = touch[t][1][k];
+									keybuf[k] = 0;
+								}
+							}
+						}
+#endif
 						uint16 keybuf_size = GetWideStringLength(keybuf);
 						for (uint16 j = 0; j < keybuf_size; j++) {
 							*(_outstr++) = keybuf[j];

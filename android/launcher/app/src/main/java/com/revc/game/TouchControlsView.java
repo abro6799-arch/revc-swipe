@@ -64,6 +64,30 @@ public class TouchControlsView extends View {
     private boolean phoneRinging;
     private static native boolean nativeIsFireHidden();
     private boolean fireHidden;
+    private static native int nativeHintButtons();
+    private int hintButtons;
+    private Bitmap[] hintArt;
+
+    // Draws the real buttons a hint talks about, just under the hint box.
+    private void drawHintButtons(Canvas canvas) {
+        if (hintButtons == 0 || editMode || currentContext == 0 || currentContext == 3) return;
+        if (hintArt == null) {
+            int[] ids = {R.drawable.ic_run, R.drawable.ic_veh_car, R.drawable.ic_shoot, R.drawable.ic_jump,
+                    R.drawable.ic_aim, R.drawable.ic_accelerate, R.drawable.ic_brake, R.drawable.ic_handbrake,
+                    R.drawable.ic_horn, R.drawable.ic_job, R.drawable.ic_shop_buy, R.drawable.ic_shop_exit};
+            hintArt = new Bitmap[ids.length];
+            for (int i = 0; i < ids.length; i++) hintArt[i] = loadIcon(getContext(), ids[i]);
+        }
+        float size = height * 0.12f;
+        float x = height * 0.065f;
+        for (int i = 0; i < 10; i++) {
+            if ((hintButtons & (1 << i)) == 0) continue;
+            int art = inShop && i == 0 ? 10 : inShop && i == 1 ? 11 : i;
+            canvas.drawBitmap(hintArt[art], null,
+                    new RectF(x, height * 0.22f, x + size, height * 0.22f + size), iconPaint);
+            x += size * 1.15f;
+        }
+    }
     private static native int nativeVehicleKind();
     private int vehicleKind;
     private Bitmap[] vehicleArt;
@@ -343,6 +367,11 @@ public class TouchControlsView extends View {
                 int vk = nativeVehicleKind();
                 if (vk != vehicleKind) {
                     vehicleKind = vk;
+                    invalidate();
+                }
+                int hints = nativeHintButtons();
+                if (hints != hintButtons) {
+                    hintButtons = hints;
                     invalidate();
                 }
                 boolean near = nativeIsNearVehicle();
@@ -893,6 +922,7 @@ public class TouchControlsView extends View {
 
         drawEditToolbar(canvas);
         drawRenderScalePanel(canvas);
+        drawHintButtons(canvas);
     }
 
     private void drawRenderScalePanel(Canvas canvas) {

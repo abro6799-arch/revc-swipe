@@ -64,6 +64,9 @@ public class TouchControlsView extends View {
     private boolean phoneRinging;
     private static native boolean nativeIsFireHidden();
     private boolean fireHidden;
+    private static native int nativeVehicleKind();
+    private int vehicleKind;
+    private Bitmap[] vehicleArt;
     private static native int nativeWeaponKind();
     private int weaponKind;
     private Bitmap[] weaponArt;
@@ -335,6 +338,11 @@ public class TouchControlsView extends View {
                 if (shop != inShop) {
                     inShop = shop;
                     layoutControls();
+                    invalidate();
+                }
+                int vk = nativeVehicleKind();
+                if (vk != vehicleKind) {
+                    vehicleKind = vk;
                     invalidate();
                 }
                 boolean near = nativeIsNearVehicle();
@@ -827,6 +835,14 @@ public class TouchControlsView extends View {
                     loadIcon(getContext(), R.drawable.ic_w_punch), loadIcon(getContext(), R.drawable.ic_w_throw),
                     loadIcon(getContext(), R.drawable.ic_shoot), loadIcon(getContext(), R.drawable.ic_w_detonator)};
             b(BTN_CIRCLE).icon = weaponArt[weaponKind];
+        }
+        // Enter/exit button shows what you're getting into or out of.
+        if (!inShop && (currentContext == CONTEXT_ON_FOOT || currentContext == 2 || currentContext == 4)) {
+            if (vehicleArt == null) vehicleArt = new Bitmap[]{
+                    loadIcon(getContext(), R.drawable.ic_veh_car), loadIcon(getContext(), R.drawable.ic_veh_bike),
+                    loadIcon(getContext(), R.drawable.ic_veh_boat), loadIcon(getContext(), R.drawable.ic_veh_chopper),
+                    loadIcon(getContext(), R.drawable.ic_veh_plane)};
+            b(BTN_TRIANGLE).icon = vehicleArt[vehicleKind];
         }
         // In game the minimap opens the pause menu, so no menu button there.
         if (isPlaying()) b(BTN_START).visible = false;

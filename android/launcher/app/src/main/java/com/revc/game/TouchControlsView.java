@@ -331,6 +331,12 @@ public class TouchControlsView extends View {
                     weaponKind = kind;
                     invalidate();
                 }
+                boolean shop = nativeIsInShop();
+                if (shop != inShop) {
+                    inShop = shop;
+                    layoutControls();
+                    invalidate();
+                }
                 boolean near = nativeIsNearVehicle();
                 if (near != nearVehicle) {
                     nearVehicle = near;
@@ -522,6 +528,8 @@ public class TouchControlsView extends View {
                 break;
         }
 
+        if (inShop && currentContext == CONTEXT_ON_FOOT) layoutShop();
+
         layoutEditToolbar(baseRadius);
         layoutRenderScalePanel(baseRadius);
     }
@@ -562,6 +570,25 @@ public class TouchControlsView extends View {
     }
 
     /** Cutscenes take control away entirely -- just one big, unmistakable skip button. */
+    private static native boolean nativeIsInShop();
+    private boolean inShop;
+
+    // Weapon shop: only browse left/right, buy and exit.
+    private void layoutShop() {
+        leftStick.visible = false;
+        rightStick.visible = false;
+        for (Button btn : buttons) btn.visible = false;
+        float r = height * 0.09f;
+        float y = areaBottom - r * 1.5f;
+        int[] ids = {BTN_DPAD_LEFT, BTN_DPAD_RIGHT, BTN_CROSS, BTN_TRIANGLE};
+        float[] xs = {areaLeft + r * 1.5f, areaLeft + r * 4f, areaRight - r * 1.5f, areaRight - r * 4f};
+        int[] art = {R.drawable.ic_shop_prev, R.drawable.ic_shop_next, R.drawable.ic_shop_buy, R.drawable.ic_shop_exit};
+        for (int i = 0; i < ids.length; i++) {
+            placeCircle(ids[i], xs[i], y, r);
+            b(ids[i]).icon = loadIcon(getContext(), art[i]);
+        }
+    }
+
     private void layoutCutscene() {
         leftStick.visible = false;
         rightStick.visible = false;
@@ -788,10 +815,10 @@ public class TouchControlsView extends View {
     @Override
     protected void onDraw(Canvas canvas) {
         // Enter button only shows next to a vehicle (always in the layout editor).
-        if (currentContext == CONTEXT_ON_FOOT) b(BTN_TRIANGLE).visible = editMode || nearVehicle;
-        if (currentContext == CONTEXT_ON_FOOT) b(BTN_L1).visible = editMode || phoneRinging;
+        if (!inShop && currentContext == CONTEXT_ON_FOOT) b(BTN_TRIANGLE).visible = editMode || nearVehicle;
+        if (!inShop && currentContext == CONTEXT_ON_FOOT) b(BTN_L1).visible = editMode || phoneRinging;
         if (currentContext == 2 || currentContext == 4) b(BTN_CIRCLE).visible = editMode || !fireHidden;
-        if (currentContext == CONTEXT_ON_FOOT) {
+        if (!inShop && currentContext == CONTEXT_ON_FOOT) {
             // Jump and crouch are double taps now (sprint button, joystick knob).
             b(BTN_SQUARE).visible = false;
             b(BTN_L3).visible = false;
@@ -1437,7 +1464,7 @@ public class TouchControlsView extends View {
         if (btn.id == BTN_KEYBOARD)
             return; // UI-only: handled in handleUp, never a gamepad button
         nativeSetButton(btn.id, pressed);
-        if (pressed && !editMode && currentContext == CONTEXT_ON_FOOT && btn.id == BTN_CROSS) {
+        if (pressed && !inShop && !editMode && currentContext == CONTEXT_ON_FOOT && btn.id == BTN_CROSS) {
             long now = android.os.SystemClock.uptimeMillis();
             if (now - lastSprintTap < 350) pulseButton(BTN_SQUARE); // jump
             lastSprintTap = now;

@@ -33,22 +33,20 @@ static std::atomic<bool> g_HideFire(false);
 static std::atomic<int> g_WeaponKind(0);
 #include "Script.h"
 #include "Text.h"
+#include "Messages.h"
 static std::atomic<bool> g_InShop(false);
 
-// Game thread: shops draw the "Cost: $x" text every frame while you browse.
+// Game thread: while you browse, the shop script shows the price as a
+// subtitle. Messages keep the pointer TheText returned, so compare pointers.
 static void UpdateInShop(void)
 {
 	wchar *cost = TheText.Get("G_COST");
-	bool found = false;
-	for (int i = 0; i < MAX_NUM_INTRO_TEXT_LINES && !found; i++) {
-		wchar *t = CTheScripts::IntroTextLines[i].m_Text;
-		// The "replaces your weapon" version (HELP54) starts with a colour code.
-		while (t[0] == '~' && t[1] != 0 && t[2] == '~')
-			t += 3;
-		int n = 0;
-		while (cost[n] && cost[n] != '$' && cost[n] != '~' && t[n] == cost[n])
-			n++;
-		found = n >= 3 && (cost[n] == '$' || cost[n] == '~');
+	wchar *replace = TheText.Get("HELP54"); // "...will replace your current weapon"
+	wchar *now = CMessages::BriefMessages[0].m_pText;
+	bool found = now == cost || now == replace;
+	for (int i = 0; i < NUMBIGMESSAGES && !found; i++) {
+		now = CMessages::BIGMessages[i].m_Stack[0].m_pText;
+		found = now == cost || now == replace;
 	}
 	g_InShop = found;
 }

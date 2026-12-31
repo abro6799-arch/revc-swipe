@@ -55,6 +55,34 @@ static std::atomic<bool> g_NearVehicle(false);
 static std::atomic<int> g_VehicleKind(0);
 #include "Hud.h"
 static std::atomic<int> g_HintButtons(0);
+#include "Camera.h"
+#include <mutex>
+#include <string>
+static std::atomic<bool> g_Scoped(false);
+static std::mutex g_HintLock;
+static std::string g_HintText;
+
+// Game thread: hand the hint (without ~colour~ codes) and scope state to the UI.
+static void UpdateHintText(void)
+{
+	std::string text;
+	if (CHud::m_HelpMessageState != 0)
+		for (int i = 0; i < HELP_MSG_LENGTH && CHud::m_HelpMessageToPrint[i]; i++) {
+			wchar ch = CHud::m_HelpMessageToPrint[i];
+			if (ch >= 128) { text.clear(); break; }
+			if (ch == '~') {
+				int j = i + 1;
+				while (j < HELP_MSG_LENGTH && CHud::m_HelpMessageToPrint[j] && CHud::m_HelpMessageToPrint[j] != '~') j++;
+				i = j;
+				continue;
+			}
+			text += (char)ch;
+		}
+	std::lock_guard<std::mutex> lock(g_HintLock);
+	g_HintText = text;
+	int mode = TheCamera.Cams[TheCamera.ActiveCam].Mode;
+	g_Scoped = mode == CCam::MODE_SNIPER || mode == CCam::MODE_CAMERA;
+}
 
 // Game thread: which touch buttons does the hint on screen mention?
 static void UpdateHintButtons(void)
@@ -154,6 +182,7 @@ void TouchProcessCheatQueue(void)
 	SpawnPickedVehicle();
 	UpdateNearVehicle();
 	UpdateHintButtons();
+	UpdateHintText();
 	UpdateInShop();
 	if (FindPlayerPed() != nil) {
 		int w = FindPlayerPed()->GetWeapon()->m_eWeaponType;
@@ -306,6 +335,17 @@ extern "C" JNIEXPORT jint JNICALL Java_com_revc_game_TouchControlsView_nativeVeh
 extern "C" JNIEXPORT jint JNICALL Java_com_revc_game_TouchControlsView_nativeHintButtons(JNIEnv *env, jobject obj)
 {
 	return g_HintButtons;
+}
+
+extern "C" JNIEXPORT jstring JNICALL Java_com_revc_game_TouchControlsView_nativeHintText(JNIEnv *env, jobject obj)
+{
+	std::lock_guard<std::mutex> lock(g_HintLock);
+	return env->NewStringUTF(g_HintText.c_str());
+}
+
+extern "C" JNIEXPORT jboolean JNICALL Java_com_revc_game_TouchControlsView_nativeIsScoped(JNIEnv *env, jobject obj)
+{
+	return g_Scoped ? JNI_TRUE : JNI_FALSE;
 }
 
 extern "C" JNIEXPORT jboolean JNICALL Java_com_revc_game_TouchControlsView_nativeIsNearVehicle(JNIEnv *env, jobject obj)

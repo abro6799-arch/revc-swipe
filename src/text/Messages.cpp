@@ -472,7 +472,7 @@ CMessages::InsertPlayerControlKeysInString(wchar *str)
 #ifdef __ANDROID__
 						// Touch screen: name the on-screen button instead of a gamepad key.
 						{
-							static const char *const touch[][2] = { {"PED_SPRINT", "SPRINT"}, {"VEHICLE_ENTER_EXIT", "ENTER"}, {"PED_FIREWEAPON", "FIRE"}, {"PED_JUMPING", "JUMP"}, {"PED_LOCK_TARGET", "AIM"}, {"VEHICLE_ACCELERATE", "GAS"}, {"VEHICLE_BRAKE", "BRAKE"}, {"VEHICLE_HANDBRAKE", "DRIFT"}, {"VEHICLE_HORN", "HORN"}, {"TOGGLE_SUBMISSIONS", "JOB"} };
+							static const char *const touch[][2] = { {"PED_ANSWER_PHONE", "SWAP"}, {"PED_SPRINT", "SPRINT"}, {"VEHICLE_ENTER_EXIT", "ENTER"}, {"PED_FIREWEAPON", "FIRE"}, {"PED_JUMPING", "JUMP"}, {"PED_LOCK_TARGET", "AIM"}, {"VEHICLE_ACCELERATE", "GAS"}, {"VEHICLE_BRAKE", "BRAKE"}, {"VEHICLE_HANDBRAKE", "DRIFT"}, {"VEHICLE_HORN", "HORN"}, {"TOGGLE_SUBMISSIONS", "JOB"} };
 							for (int t = 0; t < ARRAY_SIZE(touch); t++) {
 								int n = 0;
 								while (touch[t][0][n] && str[i + n] == (wchar)touch[t][0][n])

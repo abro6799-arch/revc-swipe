@@ -58,7 +58,9 @@ static std::atomic<int> g_HintButtons(0);
 #include "Camera.h"
 #include <mutex>
 #include <string>
+#include "Pickups.h"
 static std::atomic<bool> g_Scoped(false);
+static std::atomic<bool> g_CanSwap(false);
 static std::mutex g_HintLock;
 static std::string g_HintText;
 
@@ -183,6 +185,8 @@ void TouchProcessCheatQueue(void)
 	UpdateNearVehicle();
 	UpdateHintButtons();
 	UpdateHintText();
+	// counts down from 6 while the player stands on a weapon that needs a button press
+	g_CanSwap = CPickups::PlayerOnWeaponPickup > 0;
 	UpdateInShop();
 	if (FindPlayerPed() != nil) {
 		int w = FindPlayerPed()->GetWeapon()->m_eWeaponType;
@@ -341,6 +345,11 @@ extern "C" JNIEXPORT jstring JNICALL Java_com_revc_game_TouchControlsView_native
 {
 	std::lock_guard<std::mutex> lock(g_HintLock);
 	return env->NewStringUTF(g_HintText.c_str());
+}
+
+extern "C" JNIEXPORT jboolean JNICALL Java_com_revc_game_TouchControlsView_nativeCanSwap(JNIEnv *env, jobject obj)
+{
+	return g_CanSwap ? JNI_TRUE : JNI_FALSE;
 }
 
 extern "C" JNIEXPORT jboolean JNICALL Java_com_revc_game_TouchControlsView_nativeIsScoped(JNIEnv *env, jobject obj)

@@ -1330,6 +1330,13 @@ void CHud::Draw()
 					CFont::SetDropShadowPosition(0);
 					CFont::SetBackgroundColor(CRGBA(0, 0, 0, fAlpha * 0.9f));
 					CFont::SetColor(CRGBA(175, 175, 175, 255));
+#ifdef __ANDROID__
+					// Plain English hints are drawn by the touch UI, with button icons in the text.
+					bool plain = true;
+					for (int c = 0; c < HELP_MSG_LENGTH && m_HelpMessageToPrint[c]; c++)
+						if (m_HelpMessageToPrint[c] >= 128) plain = false;
+					if (!plain)
+#endif
 					CFont::PrintString(SCREEN_SCALE_X(34.0f), SCREEN_SCALE_Y(28.0f + (150.0f - PagerXOffset) * 0.6f), m_HelpMessageToPrint);
 					CFont::SetAlphaFade(255.0f);
 					CFont::SetWrapx(SCREEN_WIDTH);

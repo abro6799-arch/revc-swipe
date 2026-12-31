@@ -626,6 +626,10 @@ CCamera::Process(void)
 				RwCameraSetNearClipPlane(Scene.camera, NewNear);
 		}
 		if(LODDistMultiplier > 2.2f) LODDistMultiplier = 2.2f;
+#ifdef __ANDROID__
+		// Scoped zoom otherwise loads and draws 2.2x further, which stutters on phones.
+		if(CDraw::GetFOV() < 50.0f && LODDistMultiplier > 1.4f) LODDistMultiplier = 1.4f;
+#endif
 	}else
 		LODDistMultiplier = 1.0f;
 	GenerationDistMultiplier = LODDistMultiplier;

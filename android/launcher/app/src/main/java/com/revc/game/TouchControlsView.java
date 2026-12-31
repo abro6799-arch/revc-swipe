@@ -68,9 +68,15 @@ public class TouchControlsView extends View {
     private int hintButtons;
     private Bitmap[] hintArt;
 
-    // Draws the real buttons a hint talks about, just under the hint box.
+    private static native String nativeHintText();
+    private static native boolean nativeIsScoped();
+    private String hintText = "";
+    private boolean scoped;
+    private final Paint hintPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+    // Hint box with the button icons right inside the sentence.
     private void drawHintButtons(Canvas canvas) {
-        if (hintButtons == 0 || editMode || currentContext == 0 || currentContext == 3) return;
+        if (hintText.isEmpty() || editMode || currentContext == 0) return;
         if (hintArt == null) {
             int[] ids = {R.drawable.ic_run, R.drawable.ic_veh_car, R.drawable.ic_shoot, R.drawable.ic_jump,
                     R.drawable.ic_aim, R.drawable.ic_accelerate, R.drawable.ic_brake, R.drawable.ic_handbrake,
@@ -78,15 +84,45 @@ public class TouchControlsView extends View {
             hintArt = new Bitmap[ids.length];
             for (int i = 0; i < ids.length; i++) hintArt[i] = loadIcon(getContext(), ids[i]);
         }
-        float size = height * 0.12f;
-        float x = height * 0.065f;
-        for (int i = 0; i < 10; i++) {
-            if ((hintButtons & (1 << i)) == 0) continue;
-            int art = inShop && i == 0 ? 10 : inShop && i == 1 ? 11 : i;
-            canvas.drawBitmap(hintArt[art], null,
-                    new RectF(x, height * 0.22f, x + size, height * 0.22f + size), iconPaint);
-            x += size * 1.15f;
+        java.util.List<String> names = java.util.Arrays.asList(
+                "SPRINT", "ENTER", "FIRE", "JUMP", "AIM", "GAS", "BRAKE", "DRIFT", "HORN", "JOB");
+        float left = height * 0.065f, top = height * 0.058f, boxW = height * 0.46f;
+        float line = height * 0.062f, pad = height * 0.008f;
+        hintPaint.setTextSize(height * 0.035f);
+        String[] words = hintText.trim().split(" +");
+        for (int pass = 0; pass < 2; pass++) { // first measures the box, second draws
+            float x = left, y = top;
+            for (String word : words) {
+                String bare = word.replaceAll("[^A-Z]", "");
+                int icon = names.indexOf(bare);
+                if (inShop && icon == 0) icon = 10;
+                else if (inShop && icon == 1) icon = 11;
+                float w = icon >= 0 ? line : hintPaint.measureText(word);
+                if (x + w > left + boxW && x > left) { x = left; y += line; }
+                if (pass == 1) {
+                    if (icon >= 0) canvas.drawBitmap(hintArt[icon], null, new RectF(x, y, x + line, y + line), iconPaint);
+                    else {
+                        hintPaint.setColor(0xFFDDDDDD);
+                        canvas.drawText(word, x, y + line * 0.68f, hintPaint);
+                    }
+                }
+                x += w + hintPaint.measureText(" ");
+            }
+            if (pass == 0) {
+                hintPaint.setColor(0xB0000000);
+                canvas.drawRect(left - pad, top - pad, left + boxW + pad, y + line + pad, hintPaint);
+            }
         }
+    }
+
+    // Sniper and camera: + and - replace sprint.
+    private void layoutScope() {
+        float r = height * 0.065f;
+        float y = areaBottom - r * 1.6f;
+        placeCircle(BTN_CROSS, areaRight - r * 1.6f, y, r);
+        placeCircle(BTN_SQUARE, areaRight - r * 4.2f, y, r);
+        b(BTN_CROSS).icon = loadIcon(getContext(), R.drawable.ic_zoom_out);
+        b(BTN_SQUARE).icon = loadIcon(getContext(), R.drawable.ic_zoom_in);
     }
     private static native int nativeVehicleKind();
     private int vehicleKind;
@@ -369,6 +405,17 @@ public class TouchControlsView extends View {
                     vehicleKind = vk;
                     invalidate();
                 }
+                String text = nativeHintText();
+                if (!text.equals(hintText)) {
+                    hintText = text;
+                    invalidate();
+                }
+                boolean zoom = nativeIsScoped();
+                if (zoom != scoped) {
+                    scoped = zoom;
+                    layoutControls();
+                    invalidate();
+                }
                 int hints = nativeHintButtons();
                 if (hints != hintButtons) {
                     hintButtons = hints;
@@ -566,6 +613,8 @@ public class TouchControlsView extends View {
         }
 
         if (inShop && currentContext == CONTEXT_ON_FOOT) layoutShop();
+
+        if (scoped && currentContext == CONTEXT_ON_FOOT) layoutScope();
 
         layoutEditToolbar(baseRadius);
         layoutRenderScalePanel(baseRadius);
@@ -857,7 +906,7 @@ public class TouchControlsView extends View {
         if (currentContext == 2 || currentContext == 4) b(BTN_CIRCLE).visible = editMode || !fireHidden;
         if (!inShop && currentContext == CONTEXT_ON_FOOT) {
             // Jump and crouch are double taps now (sprint button, joystick knob).
-            b(BTN_SQUARE).visible = false;
+            b(BTN_SQUARE).visible = scoped;
             b(BTN_L3).visible = false;
             b(BTN_R1).visible = editMode || weaponKind == 2;
             if (weaponArt == null) weaponArt = new Bitmap[]{
@@ -1510,7 +1559,7 @@ public class TouchControlsView extends View {
         if (btn.id == BTN_KEYBOARD)
             return; // UI-only: handled in handleUp, never a gamepad button
         nativeSetButton(btn.id, pressed);
-        if (pressed && !inShop && !editMode && currentContext == CONTEXT_ON_FOOT && btn.id == BTN_CROSS) {
+        if (pressed && !inShop && !scoped && !editMode && currentContext == CONTEXT_ON_FOOT && btn.id == BTN_CROSS) {
             long now = android.os.SystemClock.uptimeMillis();
             if (now - lastSprintTap < 350) pulseButton(BTN_SQUARE); // jump
             lastSprintTap = now;

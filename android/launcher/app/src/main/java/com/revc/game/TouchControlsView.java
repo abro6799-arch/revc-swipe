@@ -72,6 +72,8 @@ public class TouchControlsView extends View {
     private static native boolean nativeIsScoped();
     private String hintText = "";
     private boolean scoped;
+    private static native boolean nativeCanSwap();
+    private boolean canSwap;
     private final Paint hintPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
     // Hint box with the button icons right inside the sentence.
@@ -80,12 +82,13 @@ public class TouchControlsView extends View {
         if (hintArt == null) {
             int[] ids = {R.drawable.ic_run, R.drawable.ic_veh_car, R.drawable.ic_shoot, R.drawable.ic_jump,
                     R.drawable.ic_aim, R.drawable.ic_accelerate, R.drawable.ic_brake, R.drawable.ic_handbrake,
-                    R.drawable.ic_horn, R.drawable.ic_job, R.drawable.ic_shop_buy, R.drawable.ic_shop_exit};
+                    R.drawable.ic_horn, R.drawable.ic_job, R.drawable.ic_shop_buy, R.drawable.ic_shop_exit,
+                    R.drawable.ic_swap, R.drawable.ic_phone};
             hintArt = new Bitmap[ids.length];
             for (int i = 0; i < ids.length; i++) hintArt[i] = loadIcon(getContext(), ids[i]);
         }
         java.util.List<String> names = java.util.Arrays.asList(
-                "SPRINT", "ENTER", "FIRE", "JUMP", "AIM", "GAS", "BRAKE", "DRIFT", "HORN", "JOB");
+                "SPRINT", "ENTER", "FIRE", "JUMP", "AIM", "GAS", "BRAKE", "DRIFT", "HORN", "JOB", "SWAP");
         float left = height * 0.065f, top = height * 0.058f, boxW = height * 0.46f;
         float line = height * 0.062f, pad = height * 0.008f;
         hintPaint.setTextSize(height * 0.035f);
@@ -95,7 +98,8 @@ public class TouchControlsView extends View {
             for (String word : words) {
                 String bare = word.replaceAll("[^A-Z]", "");
                 int icon = names.indexOf(bare);
-                if (inShop && icon == 0) icon = 10;
+                if (icon == 10) icon = phoneRinging ? 13 : 12; // same key answers the phone
+                else if (inShop && icon == 0) icon = 10;
                 else if (inShop && icon == 1) icon = 11;
                 float w = icon >= 0 ? line : hintPaint.measureText(word);
                 if (x + w > left + boxW && x > left) { x = left; y += line; }
@@ -410,6 +414,12 @@ public class TouchControlsView extends View {
                     hintText = text;
                     invalidate();
                 }
+                boolean swap = nativeCanSwap();
+                if (swap != canSwap) {
+                    canSwap = swap;
+                    layoutControls();
+                    invalidate();
+                }
                 boolean zoom = nativeIsScoped();
                 if (zoom != scoped) {
                     scoped = zoom;
@@ -615,6 +625,12 @@ public class TouchControlsView extends View {
         if (inShop && currentContext == CONTEXT_ON_FOOT) layoutShop();
 
         if (scoped && currentContext == CONTEXT_ON_FOOT) layoutScope();
+
+        // Weapon swap: the phone's button (L1), moved next to the action buttons.
+        if (canSwap && currentContext == CONTEXT_ON_FOOT) {
+            placeCircle(BTN_L1, areaRight - height * 0.33f, areaBottom - height * 0.51f, height * 0.07f);
+            b(BTN_L1).icon = loadIcon(getContext(), R.drawable.ic_swap);
+        }
 
         layoutEditToolbar(baseRadius);
         layoutRenderScalePanel(baseRadius);
@@ -902,7 +918,7 @@ public class TouchControlsView extends View {
     protected void onDraw(Canvas canvas) {
         // Enter button only shows next to a vehicle (always in the layout editor).
         if (!inShop && currentContext == CONTEXT_ON_FOOT) b(BTN_TRIANGLE).visible = editMode || nearVehicle;
-        if (!inShop && currentContext == CONTEXT_ON_FOOT) b(BTN_L1).visible = editMode || phoneRinging;
+        if (!inShop && currentContext == CONTEXT_ON_FOOT) b(BTN_L1).visible = editMode || phoneRinging || canSwap;
         if (currentContext == 2 || currentContext == 4) b(BTN_CIRCLE).visible = editMode || !fireHidden;
         if (!inShop && currentContext == CONTEXT_ON_FOOT) {
             // Jump and crouch are double taps now (sprint button, joystick knob).
